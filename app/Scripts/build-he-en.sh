@@ -74,6 +74,7 @@ rm -rf "$OUT"
 mkdir -p "$OUT"
 APP="$OUT/$APP_NAME.app"
 ditto "$BUILT" "$APP"
+cp THIRD_PARTY_LICENSES.md "$APP/Contents/Resources/"
 codesign --force --deep --timestamp=none --sign "$SIGN_IDENTITY" --entitlements "$ENTITLEMENTS" "$APP"
 codesign --verify --deep --strict "$APP" || die "Signature check failed."
 for bin in "$APP/Contents/MacOS/OpenSuperWhisper" "$APP"/Contents/Frameworks/*.dylib; do

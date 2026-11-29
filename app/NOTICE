@@ -9,3 +9,5 @@ Copyright (c) 2026 shacharPash, under the same MIT License.
 
 It bundles or downloads third-party components under their own licenses, including
 whisper.cpp (MIT) and the Whisper large-v3-turbo model weights (MIT).
+The full license texts are in THIRD_PARTY_LICENSES.md, which is also inside the app
+at Contents/Resources/THIRD_PARTY_LICENSES.md.
