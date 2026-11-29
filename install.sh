@@ -20,7 +20,8 @@ APP_NAME="OpenSuperWhisper HE-EN"
 APP_BUNDLE_ID="io.github.shacharpash.opensuperwhisper-he-en"
 APP_VERSION="0.1.0.1"
 APP_ZIP_URL="${SPEAK_TO_PASTE_APP_ZIP_URL:-https://github.com/shacharPash/OpenSuperWhisper-HE-EN/releases/download/${APP_VERSION}/OpenSuperWhisper-HE-EN-${APP_VERSION}-macos-arm64.zip}"
-APP_ZIP_SHA256="46d6de6b7916b8ace721385f5d73987df1884813dba732effe026083de799388"
+APP_ZIP_SHA256="dcc7a59a262c5e844e67d32de19b86b6a728f987866f51c73c8aa16c7d42e44e"
+APP_CERT_SHA256="d43e758703401c4440919ea18011f0f89c88c4c281d60a05d8eacad5a1545947"
 
 UPSTREAM_APP_NAME="OpenSuperWhisper"
 UPSTREAM_BUNDLE_ID="ru.starmel.OpenSuperWhisper"
@@ -146,10 +147,13 @@ quit_app_if_running() {
 }
 
 verify_app_signature() {
-  local app="$1" identifier
+  local app="$1" identifier cert_prefix="$WORK_DIR/signing-cert"
   codesign --verify --deep --strict "$app" >/dev/null 2>&1 || die "Signature check failed for $app."
   identifier="$(codesign -dv "$app" 2>&1 | sed -n 's/^Identifier=//p')"
   [ "$identifier" = "$APP_BUNDLE_ID" ] || die "Unexpected app identifier '$identifier' in $app."
+  codesign -d --extract-certificates="$cert_prefix" "$app" >/dev/null 2>&1 || true
+  [ -f "${cert_prefix}0" ] && [ "$(sha256_of "${cert_prefix}0")" = "$APP_CERT_SHA256" ] \
+    || die "Unexpected signing certificate on $app."
 }
 
 download_app_zip() {
@@ -408,9 +412,7 @@ EOF
   fi
   cat <<EOF
 
-${BOLD}To update later:${RESET} run the same command again. If pasting stops working
-  after an update, open System Settings > Privacy & Security > Accessibility,
-  remove $APP_NAME with the minus button, and grant it again.
+${BOLD}To update later:${RESET} run the same command again. The permissions stay.
 EOF
   if [ -n "$UPSTREAM_PATH" ]; then
     cat <<EOF
