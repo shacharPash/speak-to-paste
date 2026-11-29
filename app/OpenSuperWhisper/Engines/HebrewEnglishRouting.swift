@@ -14,7 +14,14 @@ enum HebrewEnglishRouter {
     static let englishThreshold: Float = 0.4
     static let hebrewThreshold: Float = 0.5
 
+    static func needsDetector(selectedLanguage: String) -> Bool {
+        selectedLanguage == "auto" || selectedLanguage == "en"
+    }
+
     static func plan(selectedLanguage: String, probabilities: HebrewEnglishProbabilities?) -> DictationDecodePlan {
+        if selectedLanguage == "en" {
+            return .englishModel
+        }
         guard selectedLanguage == "auto" else {
             return .mainModel(language: selectedLanguage)
         }

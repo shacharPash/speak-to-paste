@@ -20,9 +20,11 @@ struct Recording: Identifiable, Codable, FetchableRecord, PersistableRecord, Equ
     var sourceFileURL: String?
     
     var isRegeneration: Bool = false
+    var modelName: String? = nil
+    var language: String? = nil
     
     enum CodingKeys: String, CodingKey {
-        case id, timestamp, fileName, transcription, duration, status, progress, sourceFileURL
+        case id, timestamp, fileName, transcription, duration, status, progress, sourceFileURL, modelName, language
     }
 
     static func == (lhs: Recording, rhs: Recording) -> Bool {
@@ -30,7 +32,9 @@ struct Recording: Identifiable, Codable, FetchableRecord, PersistableRecord, Equ
                lhs.status == rhs.status &&
                lhs.progress == rhs.progress &&
                lhs.transcription == rhs.transcription &&
-               lhs.isRegeneration == rhs.isRegeneration
+               lhs.isRegeneration == rhs.isRegeneration &&
+               lhs.modelName == rhs.modelName &&
+               lhs.language == rhs.language
     }
 
     static var recordingsDirectory: URL {
@@ -65,6 +69,8 @@ struct Recording: Identifiable, Codable, FetchableRecord, PersistableRecord, Equ
         static let status = Column(CodingKeys.status)
         static let progress = Column(CodingKeys.progress)
         static let sourceFileURL = Column(CodingKeys.sourceFileURL)
+        static let modelName = Column(CodingKeys.modelName)
+        static let language = Column(CodingKeys.language)
     }
 }
 
@@ -95,6 +101,10 @@ class RecordingStore: ObservableObject {
     }
 
     private nonisolated func setupDatabase() throws {
+        try Self.makeMigrator().migrate(dbQueue)
+    }
+
+    nonisolated static func makeMigrator() -> DatabaseMigrator {
         var migrator = DatabaseMigrator()
         
         migrator.registerMigration("v1") { db in
@@ -128,7 +138,32 @@ class RecordingStore: ObservableObject {
             }
         }
         
-        try migrator.migrate(dbQueue)
+        migrator.registerMigration("v3_he_en_route") { db in
+            let columnNames = try db.columns(in: Recording.databaseTableName).map { $0.name }
+            if !columnNames.contains("modelName") {
+                try db.alter(table: Recording.databaseTableName) { t in
+                    t.add(column: "modelName", .text)
+                }
+            }
+            if !columnNames.contains("language") {
+                try db.alter(table: Recording.databaseTableName) { t in
+                    t.add(column: "language", .text)
+                }
+            }
+        }
+
+        return migrator
+    }
+
+    nonisolated static func latestCompletedRecording(in db: Database) throws -> Recording? {
+        try Recording
+            .filter(Recording.Columns.status == RecordingStatus.completed.rawValue)
+            .order(Recording.Columns.timestamp.desc)
+            .fetchOne(db)
+    }
+
+    func latestCompletedRecording() -> Recording? {
+        try? dbQueue.read { db in try Self.latestCompletedRecording(in: db) }
     }
     
     private nonisolated func fetchAllRecordings() async throws -> [Recording] {
@@ -233,16 +268,21 @@ class RecordingStore: ObservableObject {
     
     static let recordingProgressDidUpdateNotification = Notification.Name("RecordingStore.recordingProgressDidUpdate")
     
-    func updateRecordingProgressOnlySync(_ id: UUID, transcription: String, progress: Float, status: RecordingStatus, isRegeneration: Bool? = nil) async {
+    func updateRecordingProgressOnlySync(_ id: UUID, transcription: String, progress: Float, status: RecordingStatus, isRegeneration: Bool? = nil, route: TranscriptionRoute? = nil) async {
         do {
             _ = try await dbQueue.write { db -> Int in
-                try Recording
+                var assignments = [
+                    Recording.Columns.transcription.set(to: transcription),
+                    Recording.Columns.progress.set(to: progress),
+                    Recording.Columns.status.set(to: status.rawValue)
+                ]
+                if let route {
+                    assignments.append(Recording.Columns.modelName.set(to: route.modelName))
+                    assignments.append(Recording.Columns.language.set(to: route.language))
+                }
+                return try Recording
                     .filter(Recording.Columns.id == id)
-                    .updateAll(db, [
-                        Recording.Columns.transcription.set(to: transcription),
-                        Recording.Columns.progress.set(to: progress),
-                        Recording.Columns.status.set(to: status.rawValue)
-                    ])
+                    .updateAll(db, assignments)
             }
             if let index = recordings.firstIndex(where: { $0.id == id }) {
                 var updated = recordings[index]
@@ -251,6 +291,10 @@ class RecordingStore: ObservableObject {
                 updated.status = status
                 if let isRegeneration = isRegeneration {
                     updated.isRegeneration = isRegeneration
+                }
+                if let route {
+                    updated.modelName = route.modelName
+                    updated.language = route.language
                 }
                 recordings[index] = updated
             }
@@ -263,6 +307,9 @@ class RecordingStore: ObservableObject {
             ]
             if let isRegeneration = isRegeneration {
                 userInfo["isRegeneration"] = isRegeneration
+            }
+            if let route {
+                userInfo["route"] = route
             }
             
             await MainActor.run {

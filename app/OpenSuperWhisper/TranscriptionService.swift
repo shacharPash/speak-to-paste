@@ -18,8 +18,25 @@ class TranscriptionService: ObservableObject {
     private var transcriptionTask: Task<String, Error>? = nil
     private var isCancelled = false
     
+    var lastRoute: TranscriptionRoute? {
+        currentEngine?.lastRoute
+    }
+
     init() {
         loadEngine()
+        NotificationCenter.default.addObserver(forName: .appPreferencesLanguageChanged, object: nil, queue: .main) { [weak self] _ in
+            Task { @MainActor in
+                self?.refreshLanguageDetector()
+            }
+        }
+    }
+
+    private func refreshLanguageDetector() {
+        guard let engine = currentEngine as? WhisperEngine else { return }
+        let language = AppPreferences.shared.whisperLanguage
+        Task.detached(priority: .utility) {
+            engine.updateLanguageDetector(for: language)
+        }
     }
     
     func cancelTranscription() {
@@ -51,6 +68,7 @@ class TranscriptionService: ObservableObject {
             
             do {
                 try await engine?.initialize()
+                (engine as? WhisperEngine)?.updateLanguageDetector(for: AppPreferences.shared.whisperLanguage)
                 
                 await MainActor.run {
                     self.currentEngine = engine

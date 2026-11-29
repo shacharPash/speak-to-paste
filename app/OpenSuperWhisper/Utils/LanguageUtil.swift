@@ -2,13 +2,14 @@ import Foundation
 class LanguageUtil {
 
     static let availableLanguages = [
-        "auto", "en", "zh", "de", "es", "ru", "ko", "fr", "ja", "pt", "tr", "pl", "ca", "nl", "ar",
+        "auto", "en", "he", "zh", "de", "es", "ru", "ko", "fr", "ja", "pt", "tr", "pl", "ca", "nl", "ar",
         "sv", "it", "id", "hi", "fi",
     ]
 
     static let languageNames = [
         "auto": "Auto-detect",
         "en": "English",
+        "he": "Hebrew",
         "zh": "Chinese",
         "de": "German",
         "es": "Spanish",

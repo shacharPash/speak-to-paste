@@ -26,6 +26,9 @@ class WhisperEngine: TranscriptionEngine {
     
     private var context: MyWhisperContext?
     private var languageDetector: HebrewEnglishDetector?
+    private let detectorLock = NSLock()
+    private var modelPath: String?
+    private(set) var lastRoute: TranscriptionRoute?
     private let modelPathOverride: String?
     private let detectorModelPath: String
     private let stateLock = NSLock()
@@ -66,7 +69,7 @@ class WhisperEngine: TranscriptionEngine {
     }
     
     var isLanguageDetectorLoaded: Bool {
-        languageDetector != nil
+        currentLanguageDetector() != nil
     }
 
     init(modelPath: String? = nil, detectorModelPath: String? = nil) {
@@ -86,10 +89,25 @@ class WhisperEngine: TranscriptionEngine {
         guard context != nil else {
             throw TranscriptionError.contextInitializationFailed
         }
+        self.modelPath = modelPath
+    }
 
-        if languageDetector == nil {
-            languageDetector = HebrewEnglishDetector(modelPath: detectorModelPath)
+    func updateLanguageDetector(for selectedLanguage: String) {
+        detectorLock.lock()
+        defer { detectorLock.unlock() }
+        if HebrewEnglishRouter.needsDetector(selectedLanguage: selectedLanguage) {
+            if languageDetector == nil {
+                languageDetector = HebrewEnglishDetector(modelPath: detectorModelPath)
+            }
+        } else {
+            languageDetector = nil
         }
+    }
+
+    private func currentLanguageDetector() -> HebrewEnglishDetector? {
+        detectorLock.lock()
+        defer { detectorLock.unlock() }
+        return languageDetector
     }
     
     func transcribeAudio(url: URL, settings: Settings) async throws -> String {
@@ -98,6 +116,7 @@ class WhisperEngine: TranscriptionEngine {
         }
         
         isCancelled = false
+        lastRoute = nil
         
         if abortFlag != nil {
             abortFlag?.deallocate()
@@ -129,24 +148,30 @@ class WhisperEngine: TranscriptionEngine {
         
         let nThreads = max(2, min(ProcessInfo.processInfo.activeProcessorCount, 8))
         
+        updateLanguageDetector(for: settings.selectedLanguage)
+        let languageDetector = currentLanguageDetector()
         let probabilities = settings.selectedLanguage == "auto"
             ? languageDetector?.probabilities(samples: samples, nThreads: nThreads)
             : nil
         let plan = HebrewEnglishRouter.plan(selectedLanguage: settings.selectedLanguage, probabilities: probabilities)
         let decodeContext: MyWhisperContext
         let decodeLanguage: String?
+        let decodeModelPath: String
         switch plan {
         case .englishModel:
             if let detector = languageDetector {
                 decodeContext = detector.context
                 decodeLanguage = "en"
+                decodeModelPath = detectorModelPath
             } else {
                 decodeContext = context
-                decodeLanguage = nil
+                decodeLanguage = settings.selectedLanguage == "auto" ? nil : settings.selectedLanguage
+                decodeModelPath = modelPath ?? ""
             }
         case .mainModel(let language):
             decodeContext = context
             decodeLanguage = language
+            decodeModelPath = modelPath ?? ""
         }
         if let probabilities {
             print(String(format: "Language route: %@ (p_he=%.3f, p_en=%.3f)", decodeLanguage ?? "auto", probabilities.hebrew, probabilities.english))
@@ -211,6 +236,7 @@ class WhisperEngine: TranscriptionEngine {
         guard decodeContext.full(samples: samples, params: &cParams) else {
             throw TranscriptionError.processingFailed
         }
+        lastRoute = TranscriptionRoute(modelPath: decodeModelPath, language: decodeLanguage)
         
         try Task.checkCancellation()
         
