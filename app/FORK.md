@@ -2,7 +2,7 @@
 
 A small fork of [OpenSuperWhisper](https://github.com/Starmel/OpenSuperWhisper) 0.1.0 by
 Vyacheslav Kornienko (Starmel), released under the MIT license. All credit for the app goes
-to the upstream project. This fork changes one behavior and nothing else.
+to the upstream project. This fork adds Hebrew/English routing and a few small conveniences around it.
 
 ## What it changes
 
@@ -16,10 +16,23 @@ check before each dictation when the language setting is **auto**:
 | Hebrew is more likely than English and at least 0.5 | the model selected in the app | `he` |
 | Anything else, or detection unavailable | the model selected in the app | auto (as upstream) |
 
-- A fixed language (anything other than auto) behaves exactly as upstream.
+- Hebrew is in the language list. Fixed Hebrew forces `he` on the selected model, which gives
+  the same text as upstream auto mode and skips the model's own detection pass.
+- Fixed English decodes with the standard large-v3-turbo model forced to `en`, because Hebrew
+  fine-tunes still write some English in Hebrew script when forced to `en`. Without the
+  detection model it falls back to the selected model with `en`, as upstream does.
+- Any other fixed language behaves exactly as upstream.
 - If the detection model is missing or fails to load, every dictation runs exactly as upstream.
-- Hebrew text is unchanged: forcing `he` on the selected model gives the same text as upstream
-  auto mode, and skips the model's own detection pass.
+
+## Other changes
+
+- The menu bar menu has Auto (Hebrew + English), Hebrew and English at the top level; the other
+  languages are under Other Languages.
+- Copy Last Transcription in the menu bar copies the newest transcription, for a dictation that
+  did not paste because no text field had focus. The line under it shows which model and
+  language produced it.
+- Each recording in the history shows the model and language that transcribed it.
+- The app icon has an Israeli and US flag background, and the menu bar head is blue.
 
 ## Detection model
 
@@ -31,9 +44,9 @@ sha256 `317eb69c11673c9de1e1f0d459b253999804ec71ac4c23c17ecf5fbe24e259a1`, place
 ~/Library/Application Support/io.github.shacharpash.opensuperwhisper-he-en/language-id/ggml-large-v3-turbo-q8_0.bin
 ```
 
-It is kept outside `whisper-models/` so it does not appear in the model picker. It adds about
-1.2 GB of memory while the app runs (measured peak footprint: 1.3 GB for this model, 2.1 GB for
-the ivrit.ai turbo model).
+It is kept outside `whisper-models/` so it does not appear in the model picker. It is loaded only
+while the language is auto or English, and adds about 1.2 GB of memory then (measured peak
+footprint: 1.3 GB for this model, 2.1 GB for the ivrit.ai turbo model).
 
 ## Differences from upstream builds
 
@@ -56,8 +69,14 @@ Scripts/test-he-en.sh
 ```
 
 The build script writes the app, a release zip and its sha256 to `build/he-en/`. The test
-script runs the routing unit tests, and the model tests when both models are present (clips
+script runs the fork's unit tests, and the model tests when both models are present (clips
 are rendered with macOS `say` into a temporary folder; no audio is stored in the repository).
+It signs the test host with the same certificate as the app, so permission entries recorded
+during a test run match the app.
+
+`Scripts/make-he-en-icon.swift` regenerates `AppIcon.icns` from the upstream icon, and
+`Scripts/make-third-party-licenses.sh` regenerates `THIRD_PARTY_LICENSES.md`, which the build
+copies into the app.
 
 Do not run the whole upstream test target on a Mac that is in use: `ClipboardUtilPasteIntegrationTests`
 switches keyboard layouts, quits and opens TextEdit, overwrites the clipboard and posts keystrokes.
