@@ -237,6 +237,7 @@ class TranscriptionQueue: ObservableObject {
 
                 let settings = Settings()
                 let text = try await transcriptionService.transcribeAudio(url: sourceURL, settings: settings)
+                let route = transcriptionService.lastRoute
 
                 if isRecordingCancelled(recording.id) || Task.isCancelled {
                     return
@@ -262,7 +263,8 @@ class TranscriptionQueue: ObservableObject {
                     transcription: text,
                     progress: 1.0,
                     status: .completed,
-                    isRegeneration: false
+                    isRegeneration: false,
+                    route: route
                 )
 
             } catch {

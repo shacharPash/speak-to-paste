@@ -127,8 +127,12 @@ class ContentViewModel: ObservableObject {
         loadMore()
     }
     
-    func handleProgressUpdate(id: UUID, transcription: String?, progress: Float, status: RecordingStatus, isRegeneration: Bool?) {
+    func handleProgressUpdate(id: UUID, transcription: String?, progress: Float, status: RecordingStatus, isRegeneration: Bool?, route: TranscriptionRoute? = nil) {
         if let index = recordings.firstIndex(where: { $0.id == id }) {
+            if let route {
+                recordings[index].modelName = route.modelName
+                recordings[index].language = route.language
+            }
             if let transcription = transcription {
                 recordings[index].transcription = transcription
             }
@@ -613,13 +617,15 @@ struct ContentView: View {
             
             let transcription = userInfo["transcription"] as? String
             let isRegeneration = userInfo["isRegeneration"] as? Bool
+            let route = userInfo["route"] as? TranscriptionRoute
             
             viewModel.handleProgressUpdate(
                 id: id,
                 transcription: transcription,
                 progress: progress,
                 status: status,
-                isRegeneration: isRegeneration
+                isRegeneration: isRegeneration,
+                route: route
             )
         }
         .onReceive(NotificationCenter.default.publisher(for: RecordingStore.recordingsDidUpdateNotification)) { _ in
@@ -879,6 +885,12 @@ struct RecordingRow: View {
                     Text(recording.timestamp, style: .time)
                         .font(.caption)
                         .foregroundColor(.secondary)
+
+                    if let routeLabel = recording.routeLabel {
+                        Text(routeLabel)
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+                    }
                 }
                 
                 if isRegenerating {
