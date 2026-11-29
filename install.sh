@@ -1,38 +1,56 @@
 #!/bin/bash
 #
 # speak-to-paste: press a shortcut, speak, press it again, and the text is pasted at your cursor.
-# OpenSuperWhisper + the ivrit.ai Hebrew Whisper model, for macOS.
-# Installs or updates the app, downloads and verifies the model, applies the
+# OpenSuperWhisper HE-EN (OpenSuperWhisper that pastes English dictation in English)
+# + the ivrit.ai Hebrew Whisper model, for macOS.
+# Installs or updates the app, downloads and verifies the models, applies the
 # recommended configuration on first install and launches the app.
 # Safe to re-run: the same command installs and updates. Apple Silicon only.
 #
 # Usage:
 #   bash install.sh                    install, or update to the pinned versions
 #   bash install.sh --reset-settings   also restore the recommended settings
+#   bash install.sh --hebrew-only      skip the English model (874 MB download, about 1.2 GB of memory)
+#   bash install.sh --with-english     add the English model
+#   On Macs with 8 GB of memory the installer asks once before adding the English model.
 
 set -euo pipefail
 
-APP_NAME="OpenSuperWhisper"
-APP_VERSION="0.1.0"
-APP_TEAM_ID="8LLDD7HWZK"
-APP_DMG_URL="https://github.com/Starmel/OpenSuperWhisper/releases/download/${APP_VERSION}/OpenSuperWhisper.dmg"
-APP_DMG_SHA256="af5ca5142c22e5bed3ba7d2642223c0a481e49935f5a5a6cf1bc766c7ecd9d69"
+APP_NAME="OpenSuperWhisper HE-EN"
+APP_BUNDLE_ID="io.github.shacharpash.opensuperwhisper-he-en"
+APP_VERSION="0.1.0.1"
+APP_ZIP_URL="${SPEAK_TO_PASTE_APP_ZIP_URL:-https://github.com/shacharPash/OpenSuperWhisper-HE-EN/releases/download/${APP_VERSION}/OpenSuperWhisper-HE-EN-${APP_VERSION}-macos-arm64.zip}"
+APP_ZIP_SHA256="46d6de6b7916b8ace721385f5d73987df1884813dba732effe026083de799388"
+
+UPSTREAM_APP_NAME="OpenSuperWhisper"
+UPSTREAM_BUNDLE_ID="ru.starmel.OpenSuperWhisper"
 
 MODEL_URL="https://huggingface.co/ivrit-ai/whisper-large-v3-turbo-ggml/resolve/main/ggml-model.bin?download=true"
 MODEL_SHA256="c8090411113357097bfafc2b8e228ec1639fa7f5fe4ecb5d054ac0ccef8641b1"
 MODEL_BYTES=1624555275
 MODEL_FILE="ggml-ivrit-large-v3-turbo.bin"
 
-PREFS_DOMAIN="ru.starmel.OpenSuperWhisper"
+EN_MODEL_URL="https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo-q8_0.bin?download=true"
+EN_MODEL_SHA256="317eb69c11673c9de1e1f0d459b253999804ec71ac4c23c17ecf5fbe24e259a1"
+EN_MODEL_BYTES=874188075
+EN_MODEL_FILE="ggml-large-v3-turbo-q8_0.bin"
+
+PREFS_DOMAIN="$APP_BUNDLE_ID"
+UPSTREAM_PREFS_DOMAIN="$UPSTREAM_BUNDLE_ID"
 SETUP_MARKER_KEY="speakToPasteSetupRevision"
-SETUP_REVISION=1
+ENGLISH_KEY="speakToPasteEnglishModel"
+SETUP_REVISION=2
 APP_DIR="/Applications"
-MODEL_DIR="$HOME/Library/Application Support/$PREFS_DOMAIN/whisper-models"
+DATA_DIR="$HOME/Library/Application Support/$APP_BUNDLE_ID"
+MODEL_DIR="$DATA_DIR/whisper-models"
+EN_MODEL_DIR="$DATA_DIR/language-id"
+UPSTREAM_MODEL_DIR="$HOME/Library/Application Support/$UPSTREAM_BUNDLE_ID/whisper-models"
 
 RESET_SETTINGS=0
+ENGLISH_CHOICE=""
 APP_PATH=""
+UPSTREAM_PATH=""
 WORK_DIR=""
-MOUNT_POINT=""
 
 if [ -t 1 ]; then
   BOLD=$'\033[1m'; GREEN=$'\033[32m'; YELLOW=$'\033[33m'; RED=$'\033[31m'; RESET=$'\033[0m'
@@ -46,9 +64,6 @@ warn() { printf '  %s!!%s  %s\n' "$YELLOW" "$RESET" "$1"; }
 die()  { printf '\n%sError:%s %s\n' "$RED" "$RESET" "$1" >&2; exit 1; }
 
 cleanup() {
-  if [ -n "$MOUNT_POINT" ] && [ -d "$MOUNT_POINT" ]; then
-    hdiutil detach "$MOUNT_POINT" -quiet -force >/dev/null 2>&1 || true
-  fi
   if [ -n "$WORK_DIR" ] && [ -d "$WORK_DIR" ]; then
     rm -rf "$WORK_DIR"
   fi
@@ -76,10 +91,14 @@ parse_args() {
   while [ $# -gt 0 ]; do
     case "$1" in
       --reset-settings) RESET_SETTINGS=1 ;;
+      --hebrew-only) ENGLISH_CHOICE=off ;;
+      --with-english) ENGLISH_CHOICE=on ;;
       -h|--help)
-        printf 'Usage: install.sh [--reset-settings]\n'
-        printf '  Installs or updates OpenSuperWhisper with the ivrit.ai Hebrew model.\n'
+        printf 'Usage: install.sh [--reset-settings] [--hebrew-only | --with-english]\n'
+        printf '  Installs or updates OpenSuperWhisper HE-EN with the ivrit.ai Hebrew model.\n'
         printf '  --reset-settings  also restore the recommended settings\n'
+        printf '  --hebrew-only     skip the English model (874 MB download, about 1.2 GB of memory)\n'
+        printf '  --with-english    add the English model\n'
         exit 0 ;;
       *) die "Unknown option: $1" ;;
     esac
@@ -103,42 +122,44 @@ check_platform() {
 find_app() {
   local dir
   for dir in "$APP_DIR" "$HOME/Applications"; do
-    if [ -d "$dir/$APP_NAME.app" ]; then
-      printf '%s\n' "$dir/$APP_NAME.app"
+    if [ -d "$dir/$1.app" ]; then
+      printf '%s\n' "$dir/$1.app"
       return 0
     fi
   done
   return 1
 }
 
-verify_app_signature() {
-  local app="$1" team
-  codesign --verify --deep --strict "$app" >/dev/null 2>&1 || die "Signature check failed for $app."
-  team="$(codesign -dv "$app" 2>&1 | sed -n 's/^TeamIdentifier=//p')"
-  [ "$team" = "$APP_TEAM_ID" ] || die "Unexpected developer signature on $app (team '$team')."
-}
-
-download_app_dmg() {
-  curl -fL --retry 3 --progress-bar -o "$1" "$APP_DMG_URL"
-}
+app_is_running() { pgrep -f "/$1\\.app/Contents/MacOS/" >/dev/null 2>&1; }
 
 quit_app_if_running() {
-  pgrep -xq "$APP_NAME" || return 0
-  osascript -e "tell application \"$APP_NAME\" to quit" >/dev/null 2>&1 || true
-  local waited=0
+  local name="${1:-$APP_NAME}" bundle_id="${2:-$APP_BUNDLE_ID}" waited=0
+  app_is_running "$name" || return 1
+  osascript -e "tell application id \"$bundle_id\" to quit" >/dev/null 2>&1 || true
   while [ "$waited" -lt 10 ]; do
-    pgrep -xq "$APP_NAME" || return 0
+    app_is_running "$name" || return 0
     sleep 1
     waited=$((waited + 1))
   done
-  pkill -x "$APP_NAME" >/dev/null 2>&1 || true
+  pkill -f "/$name\\.app/Contents/MacOS/" >/dev/null 2>&1 || true
   sleep 1
+}
+
+verify_app_signature() {
+  local app="$1" identifier
+  codesign --verify --deep --strict "$app" >/dev/null 2>&1 || die "Signature check failed for $app."
+  identifier="$(codesign -dv "$app" 2>&1 | sed -n 's/^Identifier=//p')"
+  [ "$identifier" = "$APP_BUNDLE_ID" ] || die "Unexpected app identifier '$identifier' in $app."
+}
+
+download_app_zip() {
+  curl -fL --retry 3 --progress-bar -o "$1" "$APP_ZIP_URL"
 }
 
 install_app() {
   step "$APP_NAME app"
   local existing="" installed="" target_dir="$APP_DIR"
-  if existing="$(find_app)"; then
+  if existing="$(find_app "$APP_NAME")"; then
     installed="$(app_version "$existing")"
     if ! version_lt "$installed" "$APP_VERSION"; then
       APP_PATH="$existing"
@@ -150,16 +171,12 @@ install_app() {
   fi
 
   WORK_DIR="$(mktemp -d "${TMPDIR:-/tmp}/speak-to-paste.XXXXXX")" || die "Could not create a temporary folder."
-  local dmg="$WORK_DIR/$APP_NAME.dmg"
-  download_app_dmg "$dmg" || die "Could not download $APP_NAME. Check your internet connection and run the script again."
-  [ "$(sha256_of "$dmg")" = "$APP_DMG_SHA256" ] || die "The downloaded $APP_NAME installer failed its checksum."
-
-  MOUNT_POINT="$WORK_DIR/mnt"
-  mkdir -p "$MOUNT_POINT"
-  hdiutil attach "$dmg" -nobrowse -readonly -noautoopen -mountpoint "$MOUNT_POINT" -quiet \
-    || die "Could not open the $APP_NAME installer image."
-  local src="$MOUNT_POINT/$APP_NAME.app"
-  [ -d "$src" ] || die "The installer image does not contain $APP_NAME.app."
+  local zip="$WORK_DIR/app.zip"
+  download_app_zip "$zip" || die "Could not download $APP_NAME. Check your internet connection and run the script again."
+  [ "$(sha256_of "$zip")" = "$APP_ZIP_SHA256" ] || die "The downloaded $APP_NAME archive failed its checksum."
+  ditto -x -k "$zip" "$WORK_DIR/unpacked" || die "Could not unpack the $APP_NAME archive."
+  local src="$WORK_DIR/unpacked/$APP_NAME.app"
+  [ -d "$src" ] || die "The archive does not contain $APP_NAME.app."
   verify_app_signature "$src"
 
   if [ ! -w "$target_dir" ]; then
@@ -172,10 +189,8 @@ install_app() {
   local staged="$target_dir/.$APP_NAME.app.new"
   rm -rf "$staged"
   ditto "$src" "$staged" || die "Could not copy $APP_NAME into $target_dir."
-  hdiutil detach "$MOUNT_POINT" -quiet >/dev/null 2>&1 || true
-  MOUNT_POINT=""
 
-  quit_app_if_running
+  quit_app_if_running || true
   rm -rf "${target_dir:?}/$APP_NAME.app"
   mv "$staged" "$target_dir/$APP_NAME.app"
 
@@ -184,25 +199,23 @@ install_app() {
 }
 
 check_disk_space() {
-  local have_bytes=0 free_kb need_kb
-  [ -f "$1" ] && have_bytes="$(file_bytes "$1")"
-  free_kb="$(df -k "$MODEL_DIR" | awk 'NR==2 {print $4}')"
-  need_kb=$(( (MODEL_BYTES - have_bytes) / 1024 + 512000 ))
-  [ "$free_kb" -ge "$need_kb" ] || die "Not enough free disk space. About 2 GB is needed for the Hebrew model."
+  local part="$1" bytes="$2" message="$3" have_bytes=0 free_kb need_kb
+  [ -f "$part" ] && have_bytes="$(file_bytes "$part")"
+  free_kb="$(df -k "$(dirname "$part")" | awk 'NR==2 {print $4}')"
+  need_kb=$(( (bytes - have_bytes) / 1024 + 512000 ))
+  [ "$free_kb" -ge "$need_kb" ] || die "Not enough free disk space. $message"
 }
 
-download_model() {
-  curl -fL -C - --retry 5 --retry-delay 3 --progress-bar -o "$1" "$MODEL_URL"
+is_verified() {
+  [ -f "$1" ] && [ "$(file_bytes "$1")" = "$2" ] && [ "$(sha256_of "$1")" = "$3" ]
 }
 
-install_model() {
-  step "Hebrew model (ivrit.ai whisper-large-v3-turbo, 1.6 GB)"
-  mkdir -p "$MODEL_DIR"
-  local dest="$MODEL_DIR/$MODEL_FILE"
+fetch_verified() {
+  local url="$1" sha="$2" bytes="$3" dest="$4" space_message="$5"
   local part="$dest.part"
 
   if [ -f "$dest" ]; then
-    if [ "$(file_bytes "$dest")" = "$MODEL_BYTES" ] && [ "$(sha256_of "$dest")" = "$MODEL_SHA256" ]; then
+    if is_verified "$dest" "$bytes" "$sha"; then
       ok "Up to date and verified"
       return 0
     fi
@@ -210,14 +223,15 @@ install_model() {
     rm -f "$dest"
   fi
 
-  check_disk_space "$part"
-  if [ ! -f "$part" ] || [ "$(file_bytes "$part")" -lt "$MODEL_BYTES" ]; then
+  check_disk_space "$part" "$bytes" "$space_message"
+  if [ ! -f "$part" ] || [ "$(file_bytes "$part")" -lt "$bytes" ]; then
     printf '  downloading, this takes a few minutes...\n'
-    download_model "$part" || die "The model download was interrupted. Run the same command again, it resumes where it stopped."
+    curl -fL -C - --retry 5 --retry-delay 3 --progress-bar -o "$part" "$url" \
+      || die "The model download was interrupted. Run the same command again, it resumes where it stopped."
   fi
 
   printf '  verifying checksum...\n'
-  if [ "$(sha256_of "$part")" != "$MODEL_SHA256" ]; then
+  if [ "$(sha256_of "$part")" != "$sha" ]; then
     rm -f "$part"
     die "The downloaded model failed its checksum and was deleted. Run the same command again."
   fi
@@ -225,10 +239,49 @@ install_model() {
   ok "Saved to $dest"
 }
 
-read_pref() { defaults read "$PREFS_DOMAIN" "$1" 2>/dev/null || true; }
+reuse_upstream_models() {
+  [ -d "$UPSTREAM_MODEL_DIR" ] || return 0
+  local f dest reused=0
+  for f in "$UPSTREAM_MODEL_DIR"/*.bin; do
+    [ -f "$f" ] || continue
+    dest="$MODEL_DIR/$(basename "$f")"
+    [ -e "$dest" ] && continue
+    if ln "$f" "$dest" 2>/dev/null || cp -c "$f" "$dest" 2>/dev/null; then
+      reused=$((reused + 1))
+    fi
+  done
+  [ "$reused" -eq 0 ] || ok "Reused $reused model file(s) of $UPSTREAM_APP_NAME, no extra disk space"
+}
+
+install_model() {
+  step "Hebrew model (ivrit.ai whisper-large-v3-turbo, 1.6 GB)"
+  mkdir -p "$MODEL_DIR"
+  reuse_upstream_models
+  fetch_verified "$MODEL_URL" "$MODEL_SHA256" "$MODEL_BYTES" "$MODEL_DIR/$MODEL_FILE" \
+    "About 2 GB is needed for the Hebrew model."
+}
+
+read_pref()          { defaults read "$PREFS_DOMAIN" "$1" 2>/dev/null || true; }
+read_upstream_pref() { defaults read "$UPSTREAM_PREFS_DOMAIN" "$1" 2>/dev/null || true; }
 
 write_pref() {
   defaults write "$PREFS_DOMAIN" "$1" "$2" "$3" >/dev/null 2>&1 || die "Could not save the $APP_NAME setting '$1'."
+}
+
+copy_upstream_settings() {
+  local model_path="$1" upstream_model mapped=""
+  defaults export "$UPSTREAM_PREFS_DOMAIN" - | defaults import "$PREFS_DOMAIN" - \
+    || die "Could not copy the $UPSTREAM_APP_NAME settings."
+  upstream_model="$(read_upstream_pref selectedWhisperModelPath)"
+  case "$upstream_model" in
+    "$UPSTREAM_MODEL_DIR"/*) mapped="$MODEL_DIR/${upstream_model#"$UPSTREAM_MODEL_DIR"/}" ;;
+  esac
+  if [ -z "$mapped" ] || [ ! -f "$mapped" ]; then
+    mapped="$model_path"
+  fi
+  write_pref selectedWhisperModelPath -string "$mapped"
+  write_pref "$SETUP_MARKER_KEY" -int "$SETUP_REVISION"
+  ok "Copied your $UPSTREAM_APP_NAME settings (shortcut, language, model)"
 }
 
 apply_settings() {
@@ -238,7 +291,7 @@ apply_settings() {
   if [ -n "$(read_pref "$SETUP_MARKER_KEY")" ] && [ "$RESET_SETTINGS" != "1" ]; then
     current_model="$(read_pref selectedWhisperModelPath)"
     if [ -z "$current_model" ] || [ ! -f "$current_model" ]; then
-      quit_app_if_running
+      quit_app_if_running || true
       write_pref selectedWhisperModelPath -string "$model_path"
       ok "Model selection repaired"
     fi
@@ -246,7 +299,12 @@ apply_settings() {
     return 0
   fi
 
-  quit_app_if_running
+  quit_app_if_running || true
+  if [ "$RESET_SETTINGS" != "1" ] && [ -n "$(read_upstream_pref "$SETUP_MARKER_KEY")" ]; then
+    copy_upstream_settings "$model_path"
+    return 0
+  fi
+
   write_pref selectedEngine -string whisper
   write_pref selectedWhisperModelPath -string "$model_path"
   write_pref whisperLanguage -string auto
@@ -261,6 +319,62 @@ apply_settings() {
   ok "Hebrew model selected, language auto, shortcut Option + \`"
 }
 
+english_enabled() { [ "$(read_pref "$ENGLISH_KEY")" = "1" ]; }
+
+decide_english() {
+  local memory_gb answer=""
+  case "$ENGLISH_CHOICE" in
+    on)  write_pref "$ENGLISH_KEY" -bool true; return 0 ;;
+    off) write_pref "$ENGLISH_KEY" -bool false; return 0 ;;
+  esac
+  [ -z "$(read_pref "$ENGLISH_KEY")" ] || return 0
+  memory_gb=$(( $(sysctl -n hw.memsize) / 1073741824 ))
+  if [ "$memory_gb" -gt 8 ]; then
+    write_pref "$ENGLISH_KEY" -bool true
+    return 0
+  fi
+  if (exec < /dev/tty) 2>/dev/null; then
+    printf '  This Mac has %s GB of memory. The English model is an 874 MB download and uses\n' "$memory_gb"
+    printf '  about 1.2 GB more memory while the app runs. Without it, English dictation in\n'
+    printf '  auto mode comes out in Hebrew letters, as in the original app.\n'
+    printf '  Add the English model? [y/N] '
+    { read -r answer < /dev/tty; } 2>/dev/null || answer=""
+  fi
+  case "$answer" in
+    y|Y|yes|Yes|YES) write_pref "$ENGLISH_KEY" -bool true ;;
+    *) write_pref "$ENGLISH_KEY" -bool false ;;
+  esac
+}
+
+install_english_model() {
+  local dest="$EN_MODEL_DIR/$EN_MODEL_FILE"
+  step "English model (whisper large-v3-turbo q8, 874 MB)"
+  decide_english
+
+  if ! english_enabled; then
+    if [ -e "$dest" ] || [ -e "$dest.part" ]; then
+      quit_app_if_running || true
+      rm -f "$dest" "$dest.part"
+      ok "Removed (Hebrew only). Run with --with-english to add it again."
+    else
+      ok "Skipped (Hebrew only). Run with --with-english to add it."
+    fi
+    return 0
+  fi
+
+  mkdir -p "$EN_MODEL_DIR"
+  fetch_verified "$EN_MODEL_URL" "$EN_MODEL_SHA256" "$EN_MODEL_BYTES" "$dest" \
+    "About 1.4 GB is needed for the English model."
+}
+
+close_upstream_app() {
+  UPSTREAM_PATH="$(find_app "$UPSTREAM_APP_NAME")" || { UPSTREAM_PATH=""; return 0; }
+  if quit_app_if_running "$UPSTREAM_APP_NAME" "$UPSTREAM_BUNDLE_ID"; then
+    step "Closed the original $UPSTREAM_APP_NAME"
+    ok "It uses the same shortcut, so only one of the two should run"
+  fi
+}
+
 launch_app() {
   step "Launching $APP_NAME"
   open "$APP_PATH" || die "Could not launch $APP_PATH. Open it from the Applications folder."
@@ -270,8 +384,8 @@ launch_app() {
 print_next_steps() {
   cat <<EOF
 
-${BOLD}Done. If this is the first install, grant two one-time permissions in the
-$APP_NAME window ("Required Permissions"):${RESET}
+${BOLD}Done. If this is the first install of $APP_NAME, grant two one-time
+permissions in its window ("Required Permissions"):${RESET}
   1. Microphone Access: click "Grant Access" and allow.
   2. Accessibility Access: click "Grant Access", then switch $APP_NAME ON in the
      list that opens. This is what lets it paste the text where your cursor is.
@@ -280,22 +394,44 @@ ${BOLD}How to use:${RESET}
   Put the cursor in any text field, press Option + \` (the key left of 1),
   speak, press it again. The text is pasted at the cursor.
   You can also hold the shortcut while speaking and release at the end.
-  The first transcription after launch is slower while the model loads.
+  The first transcription after launch is slower while the models load.
+EOF
+  if english_enabled; then
+    cat <<EOF
+  Speak Hebrew or English: each dictation is pasted in the language you spoke.
+EOF
+  else
+    cat <<EOF
   Dictating mostly in English for a while? Pick English from the Language
   menu of the menu bar icon.
-
-${BOLD}To update later:${RESET} run the same command again.
 EOF
+  fi
+  cat <<EOF
+
+${BOLD}To update later:${RESET} run the same command again. If pasting stops working
+  after an update, open System Settings > Privacy & Security > Accessibility,
+  remove $APP_NAME with the minus button, and grant it again.
+EOF
+  if [ -n "$UPSTREAM_PATH" ]; then
+    cat <<EOF
+
+${BOLD}The original $UPSTREAM_APP_NAME is still installed${RESET} at $UPSTREAM_PATH.
+  Keep it closed, or move it to the Trash. Its settings and models were reused
+  and nothing in it was changed.
+EOF
+  fi
 }
 
 main() {
   parse_args "$@"
   trap cleanup EXIT
-  printf '%sspeak-to-paste: OpenSuperWhisper + ivrit.ai%s\n' "$BOLD" "$RESET"
+  printf '%sspeak-to-paste: OpenSuperWhisper HE-EN + ivrit.ai%s\n' "$BOLD" "$RESET"
   check_platform
   install_app
   install_model
   apply_settings
+  install_english_model
+  close_upstream_app
   launch_app
   print_next_steps
 }
