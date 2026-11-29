@@ -55,3 +55,7 @@ Scripts/test-he-en.sh
 The build script writes the app, a release zip and its sha256 to `build/he-en/`. The test
 script runs the routing unit tests, and the model tests when both models are present (clips
 are rendered with macOS `say` into a temporary folder; no audio is stored in the repository).
+
+Do not run the whole upstream test target on a Mac that is in use: `ClipboardUtilPasteIntegrationTests`
+switches keyboard layouts, quits and opens TextEdit, overwrites the clipboard and posts keystrokes.
+`Scripts/test-he-en.sh` runs only the routing tests.
