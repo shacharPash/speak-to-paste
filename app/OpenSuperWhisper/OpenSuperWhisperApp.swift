@@ -84,6 +84,11 @@ class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject {
     private var statusItem: NSStatusItem?
     private var mainWindow: NSWindow?
     private var languageSubmenu: NSMenu?
+    private var languageItems: [NSMenuItem] = []
+    private var copyLastItem: NSMenuItem?
+    private var lastRouteItem: NSMenuItem?
+    private static let quickLanguages = ["auto", "he", "en"]
+    private static let quickLanguageTitles = ["auto": "Auto (Hebrew + English)", "he": "Hebrew", "en": "English"]
     private var microphoneService = MicrophoneService.shared
     private var microphoneObserver: AnyCancellable?
     
@@ -159,8 +164,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject {
         if let button = statusItem?.button {
             if let iconImage = NSImage(named: "tray_icon") {
                 iconImage.size = NSSize(width: 48, height: 48)
-                iconImage.isTemplate = true
-                button.image = iconImage
+                button.image = Self.trayIcon(tinting: iconImage)
             } else {
                 button.image = NSImage(systemSymbolName: "waveform", accessibilityDescription: "OpenSuperWhisper")
             }
@@ -175,23 +179,33 @@ class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject {
     private func updateStatusBarMenu() {
         let menu = NSMenu()
         
-        menu.addItem(NSMenuItem(title: "OpenSuperWhisper", action: #selector(openApp), keyEquivalent: "o"))
-        
-        let transcriptionLanguageItem = NSMenuItem(title: "Language", action: nil, keyEquivalent: "")
-        languageSubmenu = NSMenu()
-        
-        // Add language options
-        for languageCode in LanguageUtil.availableLanguages {
-            let languageName = LanguageUtil.languageNames[languageCode] ?? languageCode
-            let languageItem = NSMenuItem(title: languageName, action: #selector(selectLanguage(_:)), keyEquivalent: "")
-            languageItem.target = self
-            languageItem.representedObject = languageCode
-            languageItem.state = (AppPreferences.shared.whisperLanguage == languageCode) ? .on : .off
-            languageSubmenu?.addItem(languageItem)
+        menu.autoenablesItems = false
+        let appName = Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String ?? "OpenSuperWhisper"
+        menu.addItem(NSMenuItem(title: appName, action: #selector(openApp), keyEquivalent: "o"))
+
+        menu.addItem(NSMenuItem.separator())
+        let copyItem = NSMenuItem(title: "Copy Last Transcription", action: #selector(copyLastTranscription), keyEquivalent: "")
+        copyItem.target = self
+        menu.addItem(copyItem)
+        copyLastItem = copyItem
+        let routeItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
+        routeItem.isEnabled = false
+        routeItem.isHidden = true
+        menu.addItem(routeItem)
+        lastRouteItem = routeItem
+
+        menu.addItem(NSMenuItem.separator())
+        languageItems = []
+        for languageCode in Self.quickLanguages {
+            menu.addItem(makeLanguageItem(languageCode, title: Self.quickLanguageTitles[languageCode] ?? languageCode))
         }
-        
-        transcriptionLanguageItem.submenu = languageSubmenu
-        menu.addItem(transcriptionLanguageItem)
+        let otherLanguagesItem = NSMenuItem(title: "Other Languages", action: nil, keyEquivalent: "")
+        languageSubmenu = NSMenu()
+        for languageCode in LanguageUtil.availableLanguages where !Self.quickLanguages.contains(languageCode) {
+            languageSubmenu?.addItem(makeLanguageItem(languageCode, title: LanguageUtil.languageNames[languageCode] ?? languageCode))
+        }
+        otherLanguagesItem.submenu = languageSubmenu
+        menu.addItem(otherLanguagesItem)
         
         // Listen for language preference changes
         NotificationCenter.default.addObserver(
@@ -260,7 +274,19 @@ class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject {
         menu.addItem(NSMenuItem.separator())
         menu.addItem(NSMenuItem(title: "Quit", action: #selector(quitApp), keyEquivalent: "q"))
         
+        menu.delegate = self
         statusItem?.menu = menu
+    }
+
+    private static func trayIcon(tinting template: NSImage) -> NSImage {
+        let image = NSImage(size: template.size, flipped: false) { rect in
+            template.draw(in: rect)
+            NSColor(srgbRed: 0.15, green: 0.45, blue: 1.0, alpha: 1).set()
+            rect.fill(using: .sourceAtop)
+            return true
+        }
+        image.isTemplate = false
+        return image
     }
     
     @objc private func selectMicrophone(_ sender: NSMenuItem) {
@@ -283,17 +309,8 @@ class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject {
     
     @objc private func selectLanguage(_ sender: NSMenuItem) {
         guard let languageCode = sender.representedObject as? String else { return }
-        
-        // Update preferences
         AppPreferences.shared.whisperLanguage = languageCode
-        
-        // Update menu item states
-        if let submenu = sender.menu {
-            for item in submenu.items {
-                item.state = .off
-            }
-            sender.state = .on
-        }
+        NotificationCenter.default.post(name: .appPreferencesLanguageChanged, object: nil)
     }
     
     @objc private func languagePreferenceChanged() {
@@ -301,15 +318,27 @@ class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject {
     }
     
     private func updateLanguageMenuSelection() {
-        guard let languageSubmenu = languageSubmenu else { return }
-        
         let currentLanguage = AppPreferences.shared.whisperLanguage
-        
-        for item in languageSubmenu.items {
+        for item in languageItems {
             if let languageCode = item.representedObject as? String {
                 item.state = (languageCode == currentLanguage) ? .on : .off
             }
         }
+    }
+
+    private func makeLanguageItem(_ languageCode: String, title: String) -> NSMenuItem {
+        let item = NSMenuItem(title: title, action: #selector(selectLanguage(_:)), keyEquivalent: "")
+        item.target = self
+        item.representedObject = languageCode
+        item.state = AppPreferences.shared.whisperLanguage == languageCode ? .on : .off
+        languageItems.append(item)
+        return item
+    }
+
+    @MainActor @objc private func copyLastTranscription() {
+        guard let text = RecordingStore.shared.latestCompletedRecording()?.transcription else { return }
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(text, forType: .string)
     }
     
     func showMainWindow() {
@@ -335,5 +364,18 @@ extension AppDelegate: NSWindowDelegate {
     
     func windowWillResize(_ sender: NSWindow, to frameSize: NSSize) -> NSSize {
         return NSSize(width: 450, height: frameSize.height)
+    }
+}
+
+extension AppDelegate: NSMenuDelegate {
+    func menuWillOpen(_ menu: NSMenu) {
+        let latest = RecordingStore.shared.latestCompletedRecording()
+        copyLastItem?.isEnabled = latest != nil
+        if let label = latest?.routeLabel {
+            lastRouteItem?.title = "Last: \(label)"
+            lastRouteItem?.isHidden = false
+        } else {
+            lastRouteItem?.isHidden = true
+        }
     }
 }
