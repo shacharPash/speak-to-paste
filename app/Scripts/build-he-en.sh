@@ -1,11 +1,13 @@
 #!/bin/bash
 #
-# Builds OpenSuperWhisper HE-EN with free ad-hoc signing and packs a zip for a
-# GitHub Release. Local only: never commits, tags, uploads or pushes.
+# Builds OpenSuperWhisper HE-EN, signs it with the free self-signed certificate
+# from Scripts/create-signing-cert.sh (SIGN_IDENTITY=- for ad-hoc) and packs a zip
+# for a GitHub Release. Local only: never commits, tags, uploads or pushes.
 #
 # Needs: Xcode (license accepted), Homebrew cmake, rust and libomp (headers).
 # Usage: Scripts/build-he-en.sh
 # Output: build/he-en/OpenSuperWhisper HE-EN.app, build/he-en/<zip> and <zip>.sha256
+# Prints the signing certificate SHA-256 that the speak-to-paste installer pins.
 
 set -euo pipefail
 
@@ -18,6 +20,7 @@ OUT="$ROOT/build/he-en"
 ENTITLEMENTS="OpenSuperWhisper/OpenSuperWhisper.entitlements"
 LIBOMP="${LIBOMP:-$ROOT/build/libomp-macos14/lib/libomp.dylib}"
 MIN_MACOS_MAJOR=14
+SIGN_IDENTITY="${SIGN_IDENTITY:-OpenSuperWhisper HE-EN Code Signing}"
 
 die() { printf '\nError: %s\n' "$1" >&2; exit 1; }
 
@@ -27,6 +30,10 @@ command -v cmake >/dev/null || die "cmake is required (brew install cmake)."
 command -v cargo >/dev/null || die "cargo is required (brew install rust)."
 [ -f /opt/homebrew/opt/libomp/include/omp.h ] || die "libomp headers are required (brew install libomp)."
 [ -f libwhisper/whisper.cpp/CMakeLists.txt ] || die "Run: git submodule update --init --recursive"
+if [ "$SIGN_IDENTITY" != "-" ]; then
+  security find-certificate -c "$SIGN_IDENTITY" >/dev/null 2>&1 \
+    || die "Signing certificate '$SIGN_IDENTITY' not found. Run Scripts/create-signing-cert.sh once, or set SIGN_IDENTITY=- for an ad-hoc build."
+fi
 
 echo "==> libwhisper"
 cmake -G Xcode -B libwhisper/build -S libwhisper >/dev/null
@@ -67,7 +74,7 @@ rm -rf "$OUT"
 mkdir -p "$OUT"
 APP="$OUT/$APP_NAME.app"
 ditto "$BUILT" "$APP"
-codesign --force --deep --sign - --entitlements "$ENTITLEMENTS" "$APP"
+codesign --force --deep --timestamp=none --sign "$SIGN_IDENTITY" --entitlements "$ENTITLEMENTS" "$APP"
 codesign --verify --deep --strict "$APP" || die "Signature check failed."
 for bin in "$APP/Contents/MacOS/OpenSuperWhisper" "$APP"/Contents/Frameworks/*.dylib; do
   minos="$(vtool -show-build "$bin" | awk '/minos/ {print $2; exit}')"
@@ -80,7 +87,14 @@ ditto -c -k --keepParent "$APP" "$OUT/$ZIP"
 (cd "$OUT" && shasum -a 256 "$ZIP" > "$ZIP.sha256")
 
 echo
-echo "Built $APP (version $VERSION, ad-hoc signed)"
+CERT_SHA256="ad-hoc, no certificate"
+if [ "$SIGN_IDENTITY" != "-" ]; then
+  codesign -d --extract-certificates="$OUT/.cert" "$APP" >/dev/null 2>&1
+  CERT_SHA256="$(shasum -a 256 "$OUT/.cert0" | cut -d' ' -f1)"
+  rm -f "$OUT"/.cert*
+fi
+echo "Built $APP (version $VERSION, signed by: $SIGN_IDENTITY)"
 echo "Zip:    $OUT/$ZIP"
 echo "sha256: $(cut -d' ' -f1 "$OUT/$ZIP.sha256")"
+echo "Signing certificate sha256: $CERT_SHA256"
 echo "Nothing was committed, tagged, uploaded or pushed."

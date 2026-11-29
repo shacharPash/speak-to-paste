@@ -40,7 +40,9 @@ the ivrit.ai turbo model).
 - Bundle id `io.github.shacharpash.opensuperwhisper-he-en`, name "OpenSuperWhisper HE-EN",
   version 0.1.0.1. It has its own settings, models folder and permissions, so it can sit next
   to an upstream install. Both use the same default shortcut, so run one at a time.
-- Ad-hoc signed (free, no Apple Developer account). Not notarized.
+- Signed with a free self-signed certificate (`Scripts/create-signing-cert.sh`), not an Apple
+  Developer ID, and not notarized. Releases signed with the same certificate keep the app's
+  Microphone and Accessibility permissions across updates.
 
 ## Build and test
 
@@ -48,6 +50,7 @@ Needs Xcode (license accepted), and Homebrew `cmake`, `rust` and `libomp`.
 
 ```bash
 git submodule update --init --recursive
+Scripts/create-signing-cert.sh
 Scripts/build-he-en.sh
 Scripts/test-he-en.sh
 ```
