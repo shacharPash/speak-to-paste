@@ -25,6 +25,9 @@ class WhisperEngine: TranscriptionEngine {
     var engineName: String { "Whisper" }
     
     private var context: MyWhisperContext?
+    private var languageDetector: HebrewEnglishDetector?
+    private let modelPathOverride: String?
+    private let detectorModelPath: String
     private let stateLock = NSLock()
     private var _isCancelled = false
     private var _abortFlag: UnsafeMutablePointer<Bool>?
@@ -62,8 +65,17 @@ class WhisperEngine: TranscriptionEngine {
         context != nil
     }
     
+    var isLanguageDetectorLoaded: Bool {
+        languageDetector != nil
+    }
+
+    init(modelPath: String? = nil, detectorModelPath: String? = nil) {
+        self.modelPathOverride = modelPath
+        self.detectorModelPath = detectorModelPath ?? HebrewEnglishDetector.defaultModelURL.path
+    }
+
     func initialize() async throws {
-        let modelPath = AppPreferences.shared.selectedWhisperModelPath ?? AppPreferences.shared.selectedModelPath
+        let modelPath = modelPathOverride ?? AppPreferences.shared.selectedWhisperModelPath ?? AppPreferences.shared.selectedModelPath
         guard let modelPath = modelPath else {
             throw TranscriptionError.contextInitializationFailed
         }
@@ -73,6 +85,10 @@ class WhisperEngine: TranscriptionEngine {
         
         guard context != nil else {
             throw TranscriptionError.contextInitializationFailed
+        }
+
+        if languageDetector == nil {
+            languageDetector = HebrewEnglishDetector(modelPath: detectorModelPath)
         }
     }
     
@@ -113,14 +129,36 @@ class WhisperEngine: TranscriptionEngine {
         
         let nThreads = max(2, min(ProcessInfo.processInfo.activeProcessorCount, 8))
         
+        let probabilities = settings.selectedLanguage == "auto"
+            ? languageDetector?.probabilities(samples: samples, nThreads: nThreads)
+            : nil
+        let plan = HebrewEnglishRouter.plan(selectedLanguage: settings.selectedLanguage, probabilities: probabilities)
+        let decodeContext: MyWhisperContext
+        let decodeLanguage: String?
+        switch plan {
+        case .englishModel:
+            if let detector = languageDetector {
+                decodeContext = detector.context
+                decodeLanguage = "en"
+            } else {
+                decodeContext = context
+                decodeLanguage = nil
+            }
+        case .mainModel(let language):
+            decodeContext = context
+            decodeLanguage = language
+        }
+        if let probabilities {
+            print(String(format: "Language route: %@ (p_he=%.3f, p_en=%.3f)", decodeLanguage ?? "auto", probabilities.hebrew, probabilities.english))
+        }
+
         var params = WhisperFullParams()
         params.strategy = settings.useBeamSearch ? .beamSearch : .greedy
         params.nThreads = Int32(nThreads)
         params.noTimestamps = !settings.showTimestamps
         params.suppressBlank = settings.suppressBlankAudio
         params.translate = settings.translateToEnglish
-        let isAutoDetect = settings.selectedLanguage == "auto"
-        params.language = isAutoDetect ? nil : settings.selectedLanguage
+        params.language = decodeLanguage
         params.detectLanguage = false // means that it only detects the language and does not process the transcription
         params.temperature = Float(settings.temperature)
         params.noSpeechThold = Float(settings.noSpeechThreshold)
@@ -170,25 +208,25 @@ class WhisperEngine: TranscriptionEngine {
         
         try Task.checkCancellation()
         
-        guard context.full(samples: samples, params: &cParams) else {
+        guard decodeContext.full(samples: samples, params: &cParams) else {
             throw TranscriptionError.processingFailed
         }
         
         try Task.checkCancellation()
         
         var text = ""
-        let nSegments = context.fullNSegments
+        let nSegments = decodeContext.fullNSegments
         
         for i in 0..<nSegments {
             if i % 5 == 0 {
                 try Task.checkCancellation()
             }
             
-            guard let segmentText = context.fullGetSegmentText(iSegment: i) else { continue }
+            guard let segmentText = decodeContext.fullGetSegmentText(iSegment: i) else { continue }
             
             if settings.showTimestamps {
-                let t0 = context.fullGetSegmentT0(iSegment: i)
-                let t1 = context.fullGetSegmentT1(iSegment: i)
+                let t0 = decodeContext.fullGetSegmentT0(iSegment: i)
+                let t1 = decodeContext.fullGetSegmentT1(iSegment: i)
                 text += String(format: "[%.1f->%.1f] ", Float(t0) / 100.0, Float(t1) / 100.0)
             }
             text += segmentText + "\n"
