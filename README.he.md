@@ -79,6 +79,12 @@
 
 ## הסרה
 
+הפקודה מסירה את Speak to Paste, את המודלים ואת ההגדרות שלה. התקנה מקורית של OpenSuperWhisper לא נפגעת.
+
 ```bash
 osascript -e 'quit app id "io.github.shacharpash.opensuperwhisper-he-en"'; rm -rf "/Applications/Speak to Paste.app" "$HOME/Applications/Speak to Paste.app" "$HOME/Library/Application Support/io.github.shacharpash.opensuperwhisper-he-en"; defaults delete io.github.shacharpash.opensuperwhisper-he-en
 ```
+
+## רישיון
+
+הקוד מופץ ברישיון [MIT](LICENSE).

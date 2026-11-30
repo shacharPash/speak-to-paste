@@ -73,6 +73,8 @@ Run the same command again. It updates what changed and skips the rest. Settings
 
 ## Uninstall
 
+This removes Speak to Paste, its models and its settings. An original OpenSuperWhisper install is not touched.
+
 ```bash
 osascript -e 'quit app id "io.github.shacharpash.opensuperwhisper-he-en"'; rm -rf "/Applications/Speak to Paste.app" "$HOME/Applications/Speak to Paste.app" "$HOME/Library/Application Support/io.github.shacharpash.opensuperwhisper-he-en"; defaults delete io.github.shacharpash.opensuperwhisper-he-en
 ```

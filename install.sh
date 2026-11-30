@@ -26,7 +26,7 @@ APP_CERT_SHA256="8b94733dc5420aa47696365f8b3dc18bd461d178206ee4cf4886385b3cbc618
 UPSTREAM_APP_NAME="OpenSuperWhisper"
 UPSTREAM_BUNDLE_ID="ru.starmel.OpenSuperWhisper"
 
-MODEL_URL="https://huggingface.co/ivrit-ai/whisper-large-v3-turbo-ggml/resolve/main/ggml-model.bin?download=true"
+MODEL_URL="https://huggingface.co/ivrit-ai/whisper-large-v3-turbo-ggml/resolve/2130c78e4a9cb4914cc4df91a1c3031407789705/ggml-model.bin?download=true"
 MODEL_SHA256="c8090411113357097bfafc2b8e228ec1639fa7f5fe4ecb5d054ac0ccef8641b1"
 MODEL_BYTES=1624555275
 MODEL_FILE="ggml-ivrit-large-v3-turbo.bin"
