@@ -17,12 +17,20 @@ struct OpenSuperWhisperApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
 
     var body: some Scene {
-        WindowGroup {
+        WindowGroup("Speak to Paste") {
             Group {
                 if !appState.hasCompletedOnboarding {
                     OnboardingView()
                 } else {
                     ContentView()
+                        .overlay(alignment: .top) {
+                            Text("Speak to Paste")
+                                .font(.headline)
+                                .foregroundColor(.secondary)
+                                .frame(height: 32)
+                                .ignoresSafeArea(.container, edges: .top)
+                                .allowsHitTesting(false)
+                        }
                 }
             }
             .frame(width: 450)
