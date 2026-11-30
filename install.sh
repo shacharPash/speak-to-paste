@@ -1,7 +1,7 @@
 #!/bin/bash
 #
 # speak-to-paste: press a shortcut, speak, press it again, and the text is pasted at your cursor.
-# OpenSuperWhisper HE-EN (OpenSuperWhisper that pastes English dictation in English)
+# Speak to Paste (OpenSuperWhisper that pastes English dictation in English)
 # + the ivrit.ai Hebrew Whisper model, for macOS.
 # Installs or updates the app, downloads and verifies the models, applies the
 # recommended configuration on first install and launches the app.
@@ -16,11 +16,11 @@
 
 set -euo pipefail
 
-APP_NAME="OpenSuperWhisper HE-EN"
+APP_NAME="Speak to Paste"
 APP_BUNDLE_ID="io.github.shacharpash.opensuperwhisper-he-en"
 APP_VERSION="0.1.0.1"
-APP_ZIP_URL="${SPEAK_TO_PASTE_APP_ZIP_URL:-https://github.com/shacharPash/OpenSuperWhisper-HE-EN/releases/download/${APP_VERSION}/OpenSuperWhisper-HE-EN-${APP_VERSION}-macos-arm64.zip}"
-APP_ZIP_SHA256="cb0406ac314313ca054973310e32270c4856f402a54ca7b2d7181091433aad90"
+APP_ZIP_URL="${SPEAK_TO_PASTE_APP_ZIP_URL:-https://github.com/shacharPash/OpenSuperWhisper-HE-EN/releases/download/${APP_VERSION}/Speak-to-Paste-${APP_VERSION}-macos-arm64.zip}"
+APP_ZIP_SHA256="f4b90f99eaba1c56cb1208b1617c0aeef1f07039983164de8bf26c65e49d54d0"
 APP_CERT_SHA256="8b94733dc5420aa47696365f8b3dc18bd461d178206ee4cf4886385b3cbc6184"
 
 UPSTREAM_APP_NAME="OpenSuperWhisper"
@@ -96,7 +96,7 @@ parse_args() {
       --with-english) ENGLISH_CHOICE=on ;;
       -h|--help)
         printf 'Usage: install.sh [--reset-settings] [--hebrew-only | --with-english]\n'
-        printf '  Installs or updates OpenSuperWhisper HE-EN with the ivrit.ai Hebrew model.\n'
+        printf '  Installs or updates Speak to Paste with the ivrit.ai Hebrew model.\n'
         printf '  --reset-settings  also restore the recommended settings\n'
         printf '  --hebrew-only     skip the English model (874 MB download, about 1.2 GB of memory)\n'
         printf '  --with-english    add the English model\n'
@@ -427,7 +427,7 @@ EOF
 main() {
   parse_args "$@"
   trap cleanup EXIT
-  printf '%sspeak-to-paste: OpenSuperWhisper HE-EN + ivrit.ai%s\n' "$BOLD" "$RESET"
+  printf '%sspeak-to-paste: Speak to Paste + ivrit.ai%s\n' "$BOLD" "$RESET"
   check_platform
   install_app
   install_model
