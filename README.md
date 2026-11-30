@@ -59,7 +59,7 @@ Run the same command again. It updates what changed and skips the rest. Settings
 ## What the script does
 
 - Checks for an Apple Silicon Mac with macOS 14 or newer.
-- Downloads Speak to Paste from its [GitHub release](https://github.com/shacharPash/OpenSuperWhisper-HE-EN/releases) and verifies its checksum and its signing certificate before installing. The app is signed with a self-signed certificate and is not notarized by Apple.
+- Downloads Speak to Paste from its [GitHub release](https://github.com/shacharPash/speak-to-paste/releases) and verifies its checksum and its signing certificate before installing. The app is signed with a self-signed certificate and is not notarized by Apple.
 - Downloads the models from Hugging Face (ivrit.ai for Hebrew, ggerganov/whisper.cpp for English) and verifies their checksums.
 - On first install, writes the settings and skips the app's onboarding screen, which would otherwise reset the language to the system language and change the shortcut.
 - Everything is in one readable file: [install.sh](install.sh).

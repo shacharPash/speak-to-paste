@@ -65,7 +65,7 @@
 ## מה הסקריפט עושה בדיוק
 
 - בודק שזה מק עם Apple Silicon ו-macOS 14 ומעלה.
-- מוריד את Speak to Paste מ[עמוד הגרסאות ב-GitHub](https://github.com/shacharPash/OpenSuperWhisper-HE-EN/releases), ובודק checksum ואת תעודת החתימה לפני ההתקנה. האפליקציה חתומה בתעודה עצמית ולא עברה notarization של Apple.
+- מוריד את Speak to Paste מ[עמוד הגרסאות ב-GitHub](https://github.com/shacharPash/speak-to-paste/releases), ובודק checksum ואת תעודת החתימה לפני ההתקנה. האפליקציה חתומה בתעודה עצמית ולא עברה notarization של Apple.
 - מוריד את המודלים מ-Hugging Face (של ivrit.ai לעברית, ושל ggerganov/whisper.cpp לאנגלית) ובודק checksum.
 - בהתקנה ראשונה כותב את ההגדרות ומדלג על מסך הפתיחה, כי מסך הפתיחה מחליף את השפה לשפת המערכת ואת קיצור המקלדת.
 - אפשר לקרוא את כל הקוד כאן: [install.sh](install.sh).
