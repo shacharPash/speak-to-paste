@@ -163,10 +163,11 @@ class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject {
         
         if let button = statusItem?.button {
             if let iconImage = NSImage(named: "tray_icon") {
-                iconImage.size = NSSize(width: 48, height: 48)
-                button.image = Self.trayIcon(tinting: iconImage)
+                iconImage.size = NSSize(width: 18, height: 18)
+                iconImage.isTemplate = true
+                button.image = iconImage
             } else {
-                button.image = NSImage(systemSymbolName: "waveform", accessibilityDescription: "OpenSuperWhisper")
+                button.image = NSImage(systemSymbolName: "waveform", accessibilityDescription: "Speak to Paste")
             }
             
             button.action = #selector(statusBarButtonClicked(_:))
@@ -180,7 +181,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject {
         let menu = NSMenu()
         
         menu.autoenablesItems = false
-        let appName = Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String ?? "OpenSuperWhisper"
+        let appName = Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String ?? "Speak to Paste"
         menu.addItem(NSMenuItem(title: appName, action: #selector(openApp), keyEquivalent: "o"))
 
         menu.addItem(NSMenuItem.separator())
@@ -278,17 +279,6 @@ class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject {
         statusItem?.menu = menu
     }
 
-    private static func trayIcon(tinting template: NSImage) -> NSImage {
-        let image = NSImage(size: template.size, flipped: false) { rect in
-            template.draw(in: rect)
-            NSColor(srgbRed: 0.15, green: 0.45, blue: 1.0, alpha: 1).set()
-            rect.fill(using: .sourceAtop)
-            return true
-        }
-        image.isTemplate = false
-        return image
-    }
-    
     @objc private func selectMicrophone(_ sender: NSMenuItem) {
         guard let device = sender.representedObject as? MicrophoneService.AudioDevice else { return }
         microphoneService.selectMicrophone(device)

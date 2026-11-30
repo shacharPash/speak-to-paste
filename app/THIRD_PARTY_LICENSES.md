@@ -1,6 +1,6 @@
 # Third-party licenses
 
-OpenSuperWhisper HE-EN bundles the components below. Each one is used under its own license, reproduced in full.
+Speak to Paste bundles the components below. Each one is used under its own license, reproduced in full.
 
 ## whisper.cpp and ggml
 

@@ -29,7 +29,7 @@ section() {
 
 {
   printf '# Third-party licenses\n\n'
-  printf 'OpenSuperWhisper HE-EN bundles the components below. Each one is used under its own license, reproduced in full.\n'
+  printf 'Speak to Paste bundles the components below. Each one is used under its own license, reproduced in full.\n'
   section "whisper.cpp and ggml" "https://github.com/ggml-org/whisper.cpp" libwhisper/whisper.cpp/LICENSE
   section "LLVM OpenMP runtime (libomp)" "https://github.com/llvm/llvm-project" build/llvm-project/openmp/LICENSE.TXT
   section "AutoCorrect" "https://github.com/huacnlee/autocorrect" asian-autocorrect/LICENSE

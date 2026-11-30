@@ -1,12 +1,12 @@
 #!/bin/bash
 #
-# Builds OpenSuperWhisper HE-EN, signs it with the free self-signed certificate
+# Builds Speak to Paste, signs it with the free self-signed certificate
 # from Scripts/create-signing-cert.sh (SIGN_IDENTITY=- for ad-hoc) and packs a zip
 # for a GitHub Release. Local only: never commits, tags, uploads or pushes.
 #
 # Needs: Xcode (license accepted), Homebrew cmake, rust and libomp (headers).
 # Usage: Scripts/build-he-en.sh
-# Output: build/he-en/OpenSuperWhisper HE-EN.app, build/he-en/<zip> and <zip>.sha256
+# Output: build/he-en/Speak to Paste.app, build/he-en/<zip> and <zip>.sha256
 # Prints the signing certificate SHA-256 that the speak-to-paste installer pins.
 
 set -euo pipefail
@@ -15,7 +15,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 
 export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}"
-APP_NAME="OpenSuperWhisper HE-EN"
+APP_NAME="Speak to Paste"
 OUT="$ROOT/build/he-en"
 ENTITLEMENTS="OpenSuperWhisper/OpenSuperWhisper.entitlements"
 LIBOMP="${LIBOMP:-$ROOT/build/libomp-macos14/lib/libomp.dylib}"
@@ -75,6 +75,7 @@ mkdir -p "$OUT"
 APP="$OUT/$APP_NAME.app"
 ditto "$BUILT" "$APP"
 cp THIRD_PARTY_LICENSES.md "$APP/Contents/Resources/"
+/usr/libexec/PlistBuddy -c "Set :CFBundleName $APP_NAME" "$APP/Contents/Info.plist"
 codesign --force --deep --timestamp=none --sign "$SIGN_IDENTITY" --entitlements "$ENTITLEMENTS" "$APP"
 codesign --verify --deep --strict "$APP" || die "Signature check failed."
 for bin in "$APP/Contents/MacOS/OpenSuperWhisper" "$APP"/Contents/Frameworks/*.dylib; do
@@ -83,7 +84,7 @@ for bin in "$APP/Contents/MacOS/OpenSuperWhisper" "$APP"/Contents/Frameworks/*.d
 done
 
 VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Contents/Info.plist")"
-ZIP="OpenSuperWhisper-HE-EN-$VERSION-macos-arm64.zip"
+ZIP="Speak-to-Paste-$VERSION-macos-arm64.zip"
 ditto -c -k --keepParent "$APP" "$OUT/$ZIP"
 (cd "$OUT" && shasum -a 256 "$ZIP" > "$ZIP.sha256")
 

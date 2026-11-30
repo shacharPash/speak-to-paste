@@ -1,6 +1,6 @@
 # OpenSuperWhisper
 
-> **OpenSuperWhisper HE-EN fork.** This is a fork of [Starmel/OpenSuperWhisper](https://github.com/Starmel/OpenSuperWhisper) 0.1.0 that routes auto-mode dictation between Hebrew and English, so English comes out in English when a Hebrew model such as ivrit.ai is selected. Everything else is upstream. See [FORK.md](FORK.md) for what changed, and [NOTICE](NOTICE) for credit.
+> **Speak to Paste.** This is a fork of [Starmel/OpenSuperWhisper](https://github.com/Starmel/OpenSuperWhisper) 0.1.0 that routes auto-mode dictation between Hebrew and English, so English comes out in English when a Hebrew model such as ivrit.ai is selected. Everything else is upstream. See [FORK.md](FORK.md) for what changed, and [NOTICE](NOTICE) for credit.
 
 OpenSuperWhisper is a macOS application that provides real-time audio transcription using the Whisper model. It offers a seamless way to record and transcribe audio with customizable settings and keyboard shortcuts.
 

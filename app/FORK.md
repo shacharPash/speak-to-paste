@@ -1,4 +1,4 @@
-# OpenSuperWhisper HE-EN
+# Speak to Paste
 
 A small fork of [OpenSuperWhisper](https://github.com/Starmel/OpenSuperWhisper) 0.1.0 by
 Vyacheslav Kornienko (Starmel), released under the MIT license. All credit for the app goes
@@ -32,7 +32,7 @@ check before each dictation when the language setting is **auto**:
   did not paste because no text field had focus. The line under it shows which model and
   language produced it.
 - Each recording in the history shows the model and language that transcribed it.
-- The app icon has an Israeli and US flag background, and the menu bar head is blue.
+- The app has its own name and its own parrot icon, in the Dock and in the menu bar.
 
 ## Detection model
 
@@ -50,7 +50,7 @@ footprint: 1.3 GB for this model, 2.1 GB for the ivrit.ai turbo model).
 
 ## Differences from upstream builds
 
-- Bundle id `io.github.shacharpash.opensuperwhisper-he-en`, name "OpenSuperWhisper HE-EN",
+- Bundle id `io.github.shacharpash.opensuperwhisper-he-en`, name "Speak to Paste",
   version 0.1.0.1. It has its own settings, models folder and permissions, so it can sit next
   to an upstream install. Both use the same default shortcut, so run one at a time.
 - Signed with a free self-signed certificate, "shacharPash Code Signing"
@@ -74,7 +74,7 @@ are rendered with macOS `say` into a temporary folder; no audio is stored in the
 It signs the test host with the same certificate as the app, so permission entries recorded
 during a test run match the app.
 
-`Scripts/make-he-en-icon.swift` regenerates `AppIcon.icns` from the upstream icon, and
+`Scripts/make-icons.swift` regenerates `AppIcon.icns` and `tray_icon.pdf`, and
 `Scripts/make-third-party-licenses.sh` regenerates `THIRD_PARTY_LICENSES.md`, which the build
 copies into the app.
 
