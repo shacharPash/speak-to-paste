@@ -1,0 +1,6 @@
+[submodule "app/libwhisper/whisper.cpp"]
+	path = app/libwhisper/whisper.cpp
+	url = https://github.com/ggerganov/whisper.cpp
+[submodule "app/asian-autocorrect"]
+	path = app/asian-autocorrect
+	url = https://github.com/huacnlee/autocorrect
