@@ -14,6 +14,7 @@ class TranscriptionQueue: ObservableObject {
     private var processingTask: Task<Void, Never>?
     private var currentTranscriptionTask: Task<Void, Never>?
     private var cancelledRecordingIds: Set<UUID> = []
+    private var requestedLanguages: [UUID: String] = [:]
     private var progressCancellable: AnyCancellable?
 
     private init() {
@@ -127,7 +128,8 @@ class TranscriptionQueue: ObservableObject {
         }
     }
 
-    func requeueRecording(_ recording: Recording) async {
+    func requeueRecording(_ recording: Recording, language: String? = nil) async {
+        requestedLanguages[recording.id] = language
         let sourceURL: URL? = await Task.detached(priority: .userInitiated) {
             if let existingSource = recording.sourceFileURL,
                !existingSource.isEmpty,
@@ -174,6 +176,7 @@ class TranscriptionQueue: ObservableObject {
     }
 
     private func processRecording(_ recording: Recording) async {
+        let requestedLanguage = requestedLanguages.removeValue(forKey: recording.id)
         if isRecordingCancelled(recording.id) {
             clearCancellation(recording.id)
             return
@@ -235,9 +238,11 @@ class TranscriptionQueue: ObservableObject {
                     return
                 }
 
-                let settings = Settings()
-                let text = try await transcriptionService.transcribeAudio(url: sourceURL, settings: settings)
-                let route = transcriptionService.lastRoute
+                var settings = Settings()
+                if let requestedLanguage {
+                    settings.selectedLanguage = requestedLanguage
+                }
+                let (text, route) = try await transcriptionService.transcribeAudio(url: sourceURL, settings: settings)
 
                 if isRecordingCancelled(recording.id) || Task.isCancelled {
                     return
@@ -281,6 +286,10 @@ class TranscriptionQueue: ObservableObject {
         }
 
         await currentTranscriptionTask?.value
+        if requestedLanguage != nil {
+            // The requested language may have loaded or unloaded the English model.
+            transcriptionService.refreshLanguageDetector()
+        }
         currentTranscriptionTask = nil
         clearCancellation(recording.id)
     }

@@ -111,8 +111,7 @@ class IndicatorViewModel: ObservableObject {
                 
                 do {
                     print("start decoding...")
-                    let text = try await transcriptionService.transcribeAudio(url: tempURL, settings: Settings())
-                    let route = transcriptionService.lastRoute
+                    let (text, route) = try await transcriptionService.transcribeAudio(url: tempURL, settings: Settings())
                     
                     // Create a new Recording instance
                     let timestamp = Date()
@@ -143,8 +142,8 @@ class IndicatorViewModel: ObservableObject {
                             status: .completed,
                             progress: 1.0,
                             sourceFileURL: nil,
-                            modelName: route?.modelName,
-                            language: route?.language
+                            modelName: route.modelName,
+                            language: route.language
                         ))
                     }
                     

@@ -192,7 +192,7 @@ class ContentViewModel: ObservableObject {
 
                 do {
                     print("start decoding...")
-                    let text = try await transcriptionService.transcribeAudio(url: tempURL, settings: Settings())
+                    let (text, route) = try await transcriptionService.transcribeAudio(url: tempURL, settings: Settings())
 
                     // Capture the current recording duration
                     let duration = await MainActor.run { self.recordingDuration }
@@ -225,7 +225,9 @@ class ContentViewModel: ObservableObject {
                             duration: self.recordingDuration,
                             status: .completed,
                             progress: 1.0,
-                            sourceFileURL: nil
+                            sourceFileURL: nil,
+                            modelName: route.modelName,
+                            language: route.language
                         )
                         self.recordingStore.addRecording(newRecording)
                         
@@ -456,6 +458,11 @@ struct ContentView: View {
                                         onRegenerate: {
                                             Task {
                                                 await TranscriptionQueue.shared.requeueRecording(recording)
+                                            }
+                                        },
+                                        onTranscribeAs: { language in
+                                            Task {
+                                                await TranscriptionQueue.shared.requeueRecording(recording, language: language)
                                             }
                                         }
                                     )
@@ -739,6 +746,7 @@ struct RecordingRow: View {
     let searchQuery: String
     let onDelete: () -> Void
     let onRegenerate: () -> Void
+    let onTranscribeAs: (String) -> Void
     @StateObject private var audioRecorder = AudioRecorder.shared
     @State private var showTranscription = false
     @State private var isHovered = false
@@ -886,10 +894,30 @@ struct RecordingRow: View {
                         .font(.caption)
                         .foregroundColor(.secondary)
 
-                    if let routeLabel = recording.routeLabel {
-                        Text(routeLabel)
+                    if recording.status == .completed || recording.routeLabel != nil {
+                        Menu {
+                            ForEach(TranscriptionRoute.choices, id: \.self) { language in
+                                Button("Transcribe again in \(LanguageUtil.languageNames[language] ?? language)") {
+                                    onTranscribeAs(language)
+                                }
+                            }
+                        } label: {
+                            HStack(spacing: 4) {
+                                Text(recording.routeLabel ?? "Unknown model")
+                                Image(systemName: "chevron.up.chevron.down")
+                                    .font(.system(size: 8))
+                                    .opacity(isHovered && !isPending ? 1 : 0)
+                            }
                             .font(.caption)
                             .foregroundColor(.secondary)
+                            .contentShape(Rectangle())
+                        }
+                        .menuStyle(.button)
+                        .buttonStyle(.plain)
+                        .menuIndicator(.hidden)
+                        .fixedSize()
+                        .disabled(isPending)
+                        .help("Transcribe again in the other language")
                     }
                 }
                 

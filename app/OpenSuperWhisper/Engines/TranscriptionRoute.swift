@@ -1,6 +1,8 @@
 import Foundation
 
 struct TranscriptionRoute: Equatable {
+    static let choices = ["he", "en"]
+
     let modelName: String
     let language: String?
 

@@ -15,13 +15,9 @@ class TranscriptionService: ObservableObject {
     
     private var currentEngine: TranscriptionEngine?
     private var totalDuration: Float = 0.0
-    private var transcriptionTask: Task<String, Error>? = nil
+    private var transcriptionTask: Task<(text: String, route: TranscriptionRoute), Error>? = nil
     private var isCancelled = false
     
-    var lastRoute: TranscriptionRoute? {
-        currentEngine?.lastRoute
-    }
-
     init() {
         loadEngine()
         NotificationCenter.default.addObserver(forName: .appPreferencesLanguageChanged, object: nil, queue: .main) { [weak self] _ in
@@ -31,7 +27,7 @@ class TranscriptionService: ObservableObject {
         }
     }
 
-    private func refreshLanguageDetector() {
+    func refreshLanguageDetector() {
         guard let engine = currentEngine as? WhisperEngine else { return }
         let language = AppPreferences.shared.whisperLanguage
         Task.detached(priority: .utility) {
@@ -95,7 +91,7 @@ class TranscriptionService: ObservableObject {
         }
     }
     
-    func transcribeAudio(url: URL, settings: Settings) async throws -> String {
+    func transcribeAudio(url: URL, settings: Settings) async throws -> (text: String, route: TranscriptionRoute) {
         await MainActor.run {
             self.progress = 0.0
             self.conversionProgress = 0.0
@@ -162,6 +158,7 @@ class TranscriptionService: ObservableObject {
             }
             
             let result = try await engine.transcribeAudio(url: url, settings: settings)
+            let route = engine.lastRoute ?? TranscriptionRoute(modelName: engine.engineName, language: nil)
             
             try Task.checkCancellation()
             
@@ -180,7 +177,7 @@ class TranscriptionService: ObservableObject {
                 throw CancellationError()
             }
             
-            return result
+            return (text: result, route: route)
         }
         
         await MainActor.run {

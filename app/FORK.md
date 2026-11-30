@@ -31,7 +31,8 @@ check before each dictation when the language setting is **auto**:
 - Copy Last Transcription in the menu bar copies the newest transcription, for a dictation that
   did not paste because no text field had focus. The line under it shows which model and
   language produced it.
-- Each recording in the history shows the model and language that transcribed it.
+- Each recording in the history shows the model and language that transcribed it. Click that line
+  to transcribe the recording again in Hebrew or English; only the history text changes.
 - The app has its own name and its own parrot icon, in the Dock and in the menu bar.
 
 ## Detection model
@@ -51,7 +52,7 @@ footprint: 1.3 GB for this model, 2.1 GB for the ivrit.ai turbo model).
 ## Differences from upstream builds
 
 - Bundle id `io.github.shacharpash.opensuperwhisper-he-en`, name "Speak to Paste",
-  version 0.1.0.1. It has its own settings, models folder and permissions, so it can sit next
+  version 0.1.0.2. It has its own settings, models folder and permissions, so it can sit next
   to an upstream install. Both use the same default shortcut, so run one at a time.
 - Signed with a free self-signed certificate, "shacharPash Code Signing"
   (`Scripts/create-signing-cert.sh`), not an Apple Developer ID, and not notarized. Releases signed with the same certificate keep the app's
