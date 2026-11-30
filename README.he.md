@@ -77,6 +77,10 @@
 - המודל לאנגלית הוא Whisper large-v3-turbo של OpenAI, בפורמט של [whisper.cpp](https://huggingface.co/ggerganov/whisper.cpp).
 - הפרויקט הזה הוא ההתקנה וההגדרות שמחברות ביניהם, בפקודה אחת.
 
+## קוד המקור
+
+הענף הזה הוא ההתקנה. קוד המקור של האפליקציה עצמה, עם השינויים של ה-fork והוראות הבנייה, נמצא ב[ענף `source`](https://github.com/shacharPash/speak-to-paste/tree/source).
+
 ## הסרה
 
 הפקודה מסירה את Speak to Paste, את המודלים ואת ההגדרות שלה. התקנה מקורית של OpenSuperWhisper לא נפגעת.

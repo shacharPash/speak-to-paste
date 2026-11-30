@@ -71,6 +71,10 @@ Run the same command again. It updates what changed and skips the rest. Settings
 - The English model is OpenAI's Whisper large-v3-turbo, in the [whisper.cpp](https://huggingface.co/ggerganov/whisper.cpp) format.
 - This project is the installer and configuration that connects them in one command.
 
+## Source
+
+This branch is the installer. The source of the app itself, with the fork's changes and how to build it, is on the [`source` branch](https://github.com/shacharPash/speak-to-paste/tree/source).
+
 ## Uninstall
 
 This removes Speak to Paste, its models and its settings. An original OpenSuperWhisper install is not touched.
