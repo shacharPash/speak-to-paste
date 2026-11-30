@@ -20,7 +20,7 @@ OUT="$ROOT/build/he-en"
 ENTITLEMENTS="OpenSuperWhisper/OpenSuperWhisper.entitlements"
 LIBOMP="${LIBOMP:-$ROOT/build/libomp-macos14/lib/libomp.dylib}"
 MIN_MACOS_MAJOR=14
-SIGN_IDENTITY="${SIGN_IDENTITY:-OpenSuperWhisper HE-EN Code Signing}"
+SIGN_IDENTITY="${SIGN_IDENTITY:-shacharPash Code Signing}"
 
 die() { printf '\nError: %s\n' "$1" >&2; exit 1; }
 

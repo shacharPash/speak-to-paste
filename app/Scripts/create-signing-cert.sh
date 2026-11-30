@@ -5,13 +5,15 @@
 # Microphone and Accessibility permissions across updates (an ad-hoc signature
 # changes with every build). Run once on the signing Mac, and keep a backup of
 # the identity: builds signed with another certificate lose the permissions.
+# The default certificate is shared by several apps. Where it already exists, restore
+# it from the backup instead of creating a new one under the same name.
 #
 # Usage: Scripts/create-signing-cert.sh ["certificate name"]
 # Prints the certificate's SHA-256, which the speak-to-paste installer pins.
 
 set -euo pipefail
 
-NAME="${1:-OpenSuperWhisper HE-EN Code Signing}"
+NAME="${1:-shacharPash Code Signing}"
 KEYCHAIN="$HOME/Library/Keychains/login.keychain-db"
 DAYS=7300
 OPENSSL=/usr/bin/openssl

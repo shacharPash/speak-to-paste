@@ -17,7 +17,7 @@ cd "$ROOT"
 export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}"
 MAIN_MODEL="${1:-$HOME/Library/Application Support/ru.starmel.OpenSuperWhisper/whisper-models/ggml-ivrit-large-v3-turbo.bin}"
 DETECTOR_MODEL="${2:-$HOME/Library/Application Support/io.github.shacharpash.opensuperwhisper-he-en/language-id/ggml-large-v3-turbo-q8_0.bin}"
-SIGN_IDENTITY="${SIGN_IDENTITY:-OpenSuperWhisper HE-EN Code Signing}"
+SIGN_IDENTITY="${SIGN_IDENTITY:-shacharPash Code Signing}"
 
 if pgrep -f "/OpenSuperWhisper HE-EN\.app/Contents/MacOS/" >/dev/null 2>&1; then
   echo "Quit OpenSuperWhisper HE-EN first: the tests launch the app as their host, with the same settings."
