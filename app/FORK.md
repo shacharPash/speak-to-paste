@@ -60,7 +60,7 @@ footprint: 1.3 GB for this model, 2.1 GB for the ivrit.ai turbo model).
 
 ## Build and test
 
-Needs Xcode (license accepted), and Homebrew `cmake`, `rust` and `libomp`.
+Needs Xcode (license accepted), and Homebrew `cmake`, `rust` and `libomp`. Run these from `app/`:
 
 ```bash
 git submodule update --init --recursive
@@ -69,7 +69,7 @@ Scripts/build-he-en.sh
 Scripts/test-he-en.sh
 ```
 
-The build script writes the app, a release zip and its sha256 to `build/he-en/`. The test
+The build script writes the app, a release zip and its sha256 to `app/build/he-en/`. The test
 script runs the fork's unit tests, and the model tests when both models are present (clips
 are rendered with macOS `say` into a temporary folder; no audio is stored in the repository).
 It signs the test host with the same certificate as the app, so permission entries recorded

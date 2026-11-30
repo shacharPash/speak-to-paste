@@ -75,11 +75,11 @@
 - האפליקציה [OpenSuperWhisper](https://github.com/Starmel/OpenSuperWhisper) של Starmel, בקוד פתוח (MIT), היא הבסיס: Speak to Paste היא fork שלה. היא מקליטה, מתמללת ומדביקה, וה-fork מוסיף את הניתוב בין עברית לאנגלית.
 - המודל העברי הוא של [ivrit.ai](https://huggingface.co/ivrit-ai/whisper-large-v3-turbo-ggml).
 - המודל לאנגלית הוא Whisper large-v3-turbo של OpenAI, בפורמט של [whisper.cpp](https://huggingface.co/ggerganov/whisper.cpp).
-- הפרויקט הזה הוא ההתקנה וההגדרות שמחברות ביניהם, בפקודה אחת.
+- הפרויקט הזה הוא קוד המקור של ה-fork, וההתקנה וההגדרות שמחברות הכול בפקודה אחת.
 
 ## קוד המקור
 
-הענף הזה הוא ההתקנה. קוד המקור של האפליקציה עצמה, עם השינויים של ה-fork והוראות הבנייה, נמצא ב[ענף `source`](https://github.com/shacharPash/speak-to-paste/tree/source).
+קוד המקור של האפליקציה נמצא ב-[`app/`](app). השינויים של ה-fork מפורטים ב-[FORK.md](app/FORK.md), והוראות הבנייה נמצאות ב-[README של האפליקציה](app/Readme.md#building-locally).
 
 ## הסרה
 
@@ -91,4 +91,4 @@ osascript -e 'quit app id "io.github.shacharpash.opensuperwhisper-he-en"'; rm -r
 
 ## רישיון
 
-הקוד מופץ ברישיון [MIT](LICENSE).
+הקוד מופץ ברישיון [MIT](LICENSE). לאפליקציה שב-`app/` יש [רישיון MIT משלה](app/LICENSE), עם [קרדיט לפרויקט המקורי](app/NOTICE).

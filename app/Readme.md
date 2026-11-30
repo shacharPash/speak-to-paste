@@ -21,7 +21,7 @@ OpenSuperWhisper is a macOS application that provides real-time audio transcript
 
 ## Installation
 
-To install Speak to Paste, follow the [README on `main`](https://github.com/shacharPash/speak-to-paste#readme).
+To install Speak to Paste, follow the [main README](../README.md).
 The original OpenSuperWhisper is on its own [releases page](https://github.com/Starmel/OpenSuperWhisper/releases).
 
 ## Requirements
@@ -39,13 +39,13 @@ If you encounter any issues or have questions, please:
 
 To build locally, you'll need:
 
-    git clone --recurse-submodules --branch source https://github.com/shacharPash/speak-to-paste.git speak-to-paste-source
-    cd speak-to-paste-source
+    git clone --recurse-submodules https://github.com/shacharPash/speak-to-paste.git
+    cd speak-to-paste/app
     brew install cmake libomp rust
     SIGN_IDENTITY=- Scripts/build-he-en.sh
 
 It also needs Xcode. `SIGN_IDENTITY=-` builds without a signing certificate; see [FORK.md](FORK.md)
-for signing with your own. The app is written to `build/he-en/`.
+for signing with your own. The app is written to `app/build/he-en/`.
 
 ## Contributing
 

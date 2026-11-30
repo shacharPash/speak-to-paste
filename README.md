@@ -69,11 +69,11 @@ Run the same command again. It updates what changed and skips the rest. Settings
 - [OpenSuperWhisper](https://github.com/Starmel/OpenSuperWhisper) by Starmel, open source (MIT), is the app that Speak to Paste is a fork of. It does the recording, transcription and pasting; the fork adds the Hebrew/English routing.
 - The Hebrew speech model is by [ivrit.ai](https://huggingface.co/ivrit-ai/whisper-large-v3-turbo-ggml).
 - The English model is OpenAI's Whisper large-v3-turbo, in the [whisper.cpp](https://huggingface.co/ggerganov/whisper.cpp) format.
-- This project is the installer and configuration that connects them in one command.
+- This project is the fork's source, and the installer and configuration that connect everything in one command.
 
 ## Source
 
-This branch is the installer. The source of the app itself, with the fork's changes and how to build it, is on the [`source` branch](https://github.com/shacharPash/speak-to-paste/tree/source).
+The app's source is in [`app/`](app). [FORK.md](app/FORK.md) lists the fork's changes, and the [app's README](app/Readme.md#building-locally) explains how to build it.
 
 ## Uninstall
 
@@ -85,4 +85,4 @@ osascript -e 'quit app id "io.github.shacharpash.opensuperwhisper-he-en"'; rm -r
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). The app in `app/` is under its own [MIT license](app/LICENSE), with the [upstream credit](app/NOTICE).
