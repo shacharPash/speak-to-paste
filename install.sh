@@ -20,7 +20,7 @@ APP_NAME="Speak to Paste"
 APP_BUNDLE_ID="io.github.shacharpash.opensuperwhisper-he-en"
 APP_VERSION="0.1.0.1"
 APP_ZIP_URL="${SPEAK_TO_PASTE_APP_ZIP_URL:-https://github.com/shacharPash/OpenSuperWhisper-HE-EN/releases/download/${APP_VERSION}/Speak-to-Paste-${APP_VERSION}-macos-arm64.zip}"
-APP_ZIP_SHA256="5d498c2078643d12c063a451be72a16996cae919074f0779b7b0997bf3127617"
+APP_ZIP_SHA256="910d8ae9249d717e42d933002f8873280852dd8b92016d406860514c484fcae6"
 APP_CERT_SHA256="8b94733dc5420aa47696365f8b3dc18bd461d178206ee4cf4886385b3cbc6184"
 
 UPSTREAM_APP_NAME="OpenSuperWhisper"
