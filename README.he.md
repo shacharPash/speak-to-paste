@@ -1,6 +1,6 @@
-# speak-to-paste
+# אפליקציית Speak to Paste
 
-![speak-to-paste](assets/banner.png)
+![הבאנר של Speak to Paste](assets/banner.png)
 
 [English](README.md)
 
@@ -8,13 +8,13 @@
 
 הכל רץ מקומית על המחשב: בחינם, בלי הגבלה, בלי חשבון ובלי לשלוח הקלטות לענן.
 
-**שפות:** הכלי מותאם לעברית, וגם לעברית עם מילים באנגלית באמצע (PR, full access, KPI), שנכתבות באותיות לטיניות. גם משפטים שלמים באנגלית עובדים ברוב המקרים.
+**שפות:** הכלי מותאם לעברית, וגם לעברית עם מילים באנגלית באמצע (PR, full access, KPI), שנכתבות באותיות לטיניות. מודל נוסף מטפל באנגלית: כל הכתבה מודבקת בשפה שדיברתם. בתוכי שבשורת התפריטים אפשר לעבור בין Auto, עברית ואנגלית, ולהעתיק את התמלול האחרון.
 
 ## מה צריך
 
 - מק עם שבב Apple Silicon (M1 ומעלה). מקים עם מעבד אינטל לא נתמכים.
 - גרסת macOS 14 (Sonoma) ומעלה.
-- בערך 2GB פנויים בדיסק.
+- בערך 3GB פנויים בדיסק (2GB לעברית בלבד).
 
 ## התקנה: פקודה אחת
 
@@ -26,12 +26,14 @@
 /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/shacharPash/speak-to-paste/main/install.sh)"
 ```
 
-הסקריפט מוריד את האפליקציה ואת המודל (1.6GB, כמה דקות), מוודא ששניהם תקינים ומקוריים, מגדיר הכל ופותח את האפליקציה. לא צריך סיסמה ולא צריך להתקין שום דבר אחר.
+הסקריפט מוריד את האפליקציה, את המודל העברי (1.6GB) ואת המודל לאנגלית (0.9GB), מוודא שכולם תקינים, מגדיר הכל ופותח את האפליקציה. לא צריך סיסמה ולא צריך להתקין שום דבר אחר. במק עם 8GB זיכרון הסקריפט שואל לפני שהוא מוסיף את המודל לאנגלית, שצורך עוד כ-1.2GB זיכרון. כדי לבחור לבד מוסיפים בסוף הפקודה `_ --hebrew-only` או `_ --with-english`.
+
+כבר מותקנת אצלכם OpenSuperWhisper מגרסה קודמת של הסקריפט? ההגדרות והמודלים שלה ינוצלו, והיא תיסגר אבל לא תימחק, כי לשתי האפליקציות יש אותו קיצור.
 
 **לסיום**, בחלון של האפליקציה יופיעו שתי הרשאות חד-פעמיות. לוחצים על Grant Access ליד כל אחת:
 
 - **מיקרופון** (Microphone Access): מאשרים בחלון שקופץ.
-- **נגישות** (Accessibility Access): נפתחות הגדרות המערכת, ומדליקים שם את OpenSuperWhisper. בלי ההרשאה הזו האפליקציה לא יכולה להדביק את הטקסט.
+- **נגישות** (Accessibility Access): נפתחות הגדרות המערכת, ומדליקים שם את Speak to Paste. בלי ההרשאה הזו האפליקציה לא יכולה להדביק את הטקסט.
 
 ## איך משתמשים
 
@@ -55,27 +57,28 @@
 
 ## אם משהו לא עובד
 
-- **הטקסט לא מודבק:** חסרה הרשאת נגישות. נכנסים להגדרות מערכת, פרטיות ואבטחה, נגישות (Accessibility), מדליקים את OpenSuperWhisper, וסוגרים ופותחים את האפליקציה מחדש.
-- **הקיצור לא עושה כלום:** אולי אפליקציה אחרת תפסה אותו. בהגדרות של OpenSuperWhisper אפשר לבחור קיצור אחר.
-- **משפט באנגלית יצא בעברית:** זה קורה לפעמים במצב Auto. אם מכתיבים הרבה באנגלית, בוחרים English בתפריט Language של האייקון בשורת התפריטים, ומחזירים ל-Auto בסוף.
+- **הטקסט לא מודבק:** חסרה הרשאת נגישות. נכנסים להגדרות מערכת, פרטיות ואבטחה, נגישות (Accessibility), מדליקים את Speak to Paste, וסוגרים ופותחים את האפליקציה מחדש.
+- **הקיצור לא עושה כלום:** אולי אפליקציה אחרת תפסה אותו. בהגדרות של האפליקציה אפשר לבחור קיצור אחר.
+- **משפט באנגלית יצא בעברית:** זה קורה לפעמים במצב Auto. בוחרים English באייקון שבשורת התפריטים. אם זה קורה תמיד, מריצים שוב את הפקודה עם `_ --with-english`.
 - **ההורדה נקטעה:** מריצים שוב את אותה פקודה, והיא ממשיכה מאיפה שעצרה.
 
 ## מה הסקריפט עושה בדיוק
 
 - בודק שזה מק עם Apple Silicon ו-macOS 14 ומעלה.
-- מוריד את OpenSuperWhisper מהעמוד הרשמי שלה ב-GitHub, ובודק גם checksum וגם את חתימת המפתח (Apple notarized) לפני ההתקנה.
-- מוריד את המודל מה-Hugging Face של ivrit.ai ובודק checksum.
+- מוריד את Speak to Paste מ[עמוד הגרסאות ב-GitHub](https://github.com/shacharPash/OpenSuperWhisper-HE-EN/releases), ובודק checksum ואת תעודת החתימה לפני ההתקנה. האפליקציה חתומה בתעודה עצמית ולא עברה notarization של Apple.
+- מוריד את המודלים מ-Hugging Face (של ivrit.ai לעברית, ושל ggerganov/whisper.cpp לאנגלית) ובודק checksum.
 - בהתקנה ראשונה כותב את ההגדרות ומדלג על מסך הפתיחה, כי מסך הפתיחה מחליף את השפה לשפת המערכת ואת קיצור המקלדת.
 - אפשר לקרוא את כל הקוד כאן: [install.sh](install.sh).
 
 ## קרדיט
 
-- האפליקציה [OpenSuperWhisper](https://github.com/Starmel/OpenSuperWhisper) של Starmel, בקוד פתוח, היא זו שמקליטה, מתמללת ומדביקה.
+- האפליקציה [OpenSuperWhisper](https://github.com/Starmel/OpenSuperWhisper) של Starmel, בקוד פתוח (MIT), היא הבסיס: Speak to Paste היא fork שלה. היא מקליטה, מתמללת ומדביקה, וה-fork מוסיף את הניתוב בין עברית לאנגלית.
 - המודל העברי הוא של [ivrit.ai](https://huggingface.co/ivrit-ai/whisper-large-v3-turbo-ggml).
+- המודל לאנגלית הוא Whisper large-v3-turbo של OpenAI, בפורמט של [whisper.cpp](https://huggingface.co/ggerganov/whisper.cpp).
 - הפרויקט הזה הוא ההתקנה וההגדרות שמחברות ביניהם, בפקודה אחת.
 
 ## הסרה
 
 ```bash
-osascript -e 'quit app "OpenSuperWhisper"'; rm -rf /Applications/OpenSuperWhisper.app ~/Applications/OpenSuperWhisper.app "$HOME/Library/Application Support/ru.starmel.OpenSuperWhisper"; defaults delete ru.starmel.OpenSuperWhisper
+osascript -e 'quit app id "io.github.shacharpash.opensuperwhisper-he-en"'; rm -rf "/Applications/Speak to Paste.app" "$HOME/Applications/Speak to Paste.app" "$HOME/Library/Application Support/io.github.shacharpash.opensuperwhisper-he-en"; defaults delete io.github.shacharpash.opensuperwhisper-he-en
 ```
