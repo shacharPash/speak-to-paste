@@ -16,4 +16,7 @@ option(BUILD_SHARED_LIBS "build shared libraries" OFF)
 add_compile_definitions(GGML_MATMUL_INT8=0)
 add_compile_options(-U__ARM_FEATURE_MATMUL_INT8)
 
+# Keep the build machine's folder names out of the binaries
+add_compile_options("-ffile-prefix-map=${CMAKE_SOURCE_DIR}/=")
+
 add_subdirectory(whisper.cpp)

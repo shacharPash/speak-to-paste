@@ -40,7 +40,8 @@ cmake -G Xcode -B libwhisper/build -S libwhisper >/dev/null
 
 echo "==> autocorrect"
 mkdir -p build
-cargo build -q -p autocorrect-swift --release --target aarch64-apple-darwin --manifest-path=asian-autocorrect/Cargo.toml
+RUSTFLAGS="--remap-path-prefix=$HOME/.cargo=/cargo --remap-path-prefix=$HOME/.rustup=/rustup --remap-path-prefix=$ROOT=/src" \
+  cargo build -q -p autocorrect-swift --release --target aarch64-apple-darwin --manifest-path=asian-autocorrect/Cargo.toml
 cp asian-autocorrect/target/aarch64-apple-darwin/release/libautocorrect_swift.dylib build/libautocorrect_swift.dylib
 install_name_tool -id "@rpath/libautocorrect_swift.dylib" build/libautocorrect_swift.dylib
 codesign --force --sign - build/libautocorrect_swift.dylib
@@ -65,6 +66,7 @@ xcodebuild \
   DEVELOPMENT_TEAM= \
   CODE_SIGN_IDENTITY=- \
   CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO \
+  CLANG_ENABLE_CODE_COVERAGE=NO CLANG_COVERAGE_MAPPING=NO \
   build
 
 BUILT="build/Build/Products/Release/OpenSuperWhisper.app"
@@ -76,6 +78,7 @@ APP="$OUT/$APP_NAME.app"
 ditto "$BUILT" "$APP"
 cp THIRD_PARTY_LICENSES.md "$APP/Contents/Resources/"
 /usr/libexec/PlistBuddy -c "Set :CFBundleName $APP_NAME" "$APP/Contents/Info.plist"
+strip -S -x "$APP/Contents/MacOS/OpenSuperWhisper"
 codesign --force --deep --timestamp=none --sign "$SIGN_IDENTITY" --entitlements "$ENTITLEMENTS" "$APP"
 codesign --verify --deep --strict "$APP" || die "Signature check failed."
 for bin in "$APP/Contents/MacOS/OpenSuperWhisper" "$APP"/Contents/Frameworks/*.dylib; do
@@ -83,9 +86,11 @@ for bin in "$APP/Contents/MacOS/OpenSuperWhisper" "$APP"/Contents/Frameworks/*.d
   [ "${minos%%.*}" -le "$MIN_MACOS_MAJOR" ] || die "$(basename "$bin") needs macOS $minos, above the $MIN_MACOS_MAJOR.0 target."
 done
 
+if grep -rlaF "$HOME" "$APP" >&2; then die "The files above contain the path of your home folder."; fi
+
 VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Contents/Info.plist")"
 ZIP="Speak-to-Paste-$VERSION-macos-arm64.zip"
-ditto -c -k --keepParent "$APP" "$OUT/$ZIP"
+ditto -c -k --norsrc --noextattr --keepParent "$APP" "$OUT/$ZIP"
 (cd "$OUT" && shasum -a 256 "$ZIP" > "$ZIP.sha256")
 
 echo

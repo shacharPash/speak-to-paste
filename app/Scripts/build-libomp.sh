@@ -34,6 +34,8 @@ if [ ! -f "$OUT/lib/libomp.dylib" ]; then
   cmake -S "$SRC/runtimes" -B "$OUT/build" \
     -DLLVM_ENABLE_RUNTIMES=openmp \
     -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_C_FLAGS="-ffile-prefix-map=$SRC/=" \
+    -DCMAKE_CXX_FLAGS="-ffile-prefix-map=$SRC/=" \
     -DCMAKE_OSX_ARCHITECTURES=arm64 \
     -DCMAKE_OSX_DEPLOYMENT_TARGET="$DEPLOYMENT_TARGET" \
     -DCMAKE_INSTALL_PREFIX="$OUT" \
