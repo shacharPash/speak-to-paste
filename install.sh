@@ -31,7 +31,7 @@ MODEL_SHA256="c8090411113357097bfafc2b8e228ec1639fa7f5fe4ecb5d054ac0ccef8641b1"
 MODEL_BYTES=1624555275
 MODEL_FILE="ggml-ivrit-large-v3-turbo.bin"
 
-EN_MODEL_URL="https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo-q8_0.bin?download=true"
+EN_MODEL_URL="https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-large-v3-turbo-q8_0.bin?download=true"
 EN_MODEL_SHA256="317eb69c11673c9de1e1f0d459b253999804ec71ac4c23c17ecf5fbe24e259a1"
 EN_MODEL_BYTES=874188075
 EN_MODEL_FILE="ggml-large-v3-turbo-q8_0.bin"
