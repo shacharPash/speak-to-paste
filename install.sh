@@ -111,7 +111,7 @@ check_platform() {
   step "Checking this Mac"
   [ "$(uname -s)" = "Darwin" ] || die "This setup is for macOS only."
   if [ "$(uname -m)" != "arm64" ] && [ "$(sysctl -n hw.optional.arm64 2>/dev/null || echo 0)" != "1" ]; then
-    die "This setup needs an Apple Silicon Mac (M1 or newer). OpenSuperWhisper does not run on Intel Macs."
+    die "This setup needs an Apple Silicon Mac (M1 or newer). $APP_NAME does not run on Intel Macs."
   fi
   local version major
   version="$(sw_vers -productVersion)"
@@ -177,7 +177,7 @@ install_app() {
   WORK_DIR="$(mktemp -d "${TMPDIR:-/tmp}/speak-to-paste.XXXXXX")" || die "Could not create a temporary folder."
   local zip="$WORK_DIR/app.zip"
   download_app_zip "$zip" || die "Could not download $APP_NAME. Check your internet connection and run the script again."
-  [ "$(sha256_of "$zip")" = "$APP_ZIP_SHA256" ] || die "The downloaded $APP_NAME archive failed its checksum."
+  [ "$(sha256_of "$zip")" = "$APP_ZIP_SHA256" ] || die "The downloaded $APP_NAME archive failed its checksum. Run the same command again."
   ditto -x -k "$zip" "$WORK_DIR/unpacked" || die "Could not unpack the $APP_NAME archive."
   local src="$WORK_DIR/unpacked/$APP_NAME.app"
   [ -d "$src" ] || die "The archive does not contain $APP_NAME.app."

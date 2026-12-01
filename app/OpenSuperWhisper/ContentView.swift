@@ -686,7 +686,7 @@ struct PermissionsView: View {
             PermissionRow(
                 isGranted: permissionsManager.isMicrophonePermissionGranted,
                 title: "Microphone Access",
-                description: "Required for audio recording",
+                description: "Required to record your dictation. Audio never leaves this Mac.",
                 action: {
                     permissionsManager.requestMicrophonePermissionOrOpenSystemPreferences()
                 }
@@ -695,7 +695,7 @@ struct PermissionsView: View {
             PermissionRow(
                 isGranted: permissionsManager.isAccessibilityPermissionGranted,
                 title: "Accessibility Access",
-                description: "Required for global keyboard shortcuts",
+                description: "Required to paste the text at your cursor, and for modifier-key shortcuts",
                 action: { permissionsManager.openSystemPreferences(for: .accessibility) }
             )
 
