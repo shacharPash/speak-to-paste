@@ -820,7 +820,7 @@
 					/opt/homebrew/opt/libomp/lib,
 				);
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 0.1.0.2;
+				MARKETING_VERSION = 0.1.0.3;
 				MODULE_VERIFIER_SUPPORTED_LANGUAGE_STANDARDS = "gnu17 gnu++20";
 				OTHER_LDFLAGS = (
 					"$(inherited)",
@@ -883,7 +883,7 @@
 				);
 				LLVM_LTO = YES;
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 0.1.0.2;
+				MARKETING_VERSION = 0.1.0.3;
 				MODULE_VERIFIER_SUPPORTED_LANGUAGE_STANDARDS = "gnu17 gnu++20";
 				OTHER_LDFLAGS = (
 					"$(inherited)",
@@ -914,7 +914,7 @@
 					"$(PROJECT_DIR)/libwhisper/**",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 15.1;
-				MARKETING_VERSION = 0.1.0.2;
+				MARKETING_VERSION = 0.1.0.3;
 				PRODUCT_BUNDLE_IDENTIFIER = "io.github.shacharpash.opensuperwhisper-he-en.tests";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = NO;
@@ -938,7 +938,7 @@
 					"$(PROJECT_DIR)/libwhisper/**",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 15.1;
-				MARKETING_VERSION = 0.1.0.2;
+				MARKETING_VERSION = 0.1.0.3;
 				PRODUCT_BUNDLE_IDENTIFIER = "io.github.shacharpash.opensuperwhisper-he-en.tests";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = NO;
@@ -956,7 +956,7 @@
 				DEAD_CODE_STRIPPING = YES;
 				DEVELOPMENT_TEAM = 8LLDD7HWZK;
 				GENERATE_INFOPLIST_FILE = YES;
-				MARKETING_VERSION = 0.1.0.2;
+				MARKETING_VERSION = 0.1.0.3;
 				PRODUCT_BUNDLE_IDENTIFIER = "io.github.shacharpash.opensuperwhisper-he-en.uitests";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = NO;
@@ -973,7 +973,7 @@
 				DEAD_CODE_STRIPPING = YES;
 				DEVELOPMENT_TEAM = 8LLDD7HWZK;
 				GENERATE_INFOPLIST_FILE = YES;
-				MARKETING_VERSION = 0.1.0.2;
+				MARKETING_VERSION = 0.1.0.3;
 				PRODUCT_BUNDLE_IDENTIFIER = "io.github.shacharpash.opensuperwhisper-he-en.uitests";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = NO;

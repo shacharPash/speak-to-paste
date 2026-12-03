@@ -4,7 +4,7 @@
 
 **Press a shortcut, speak, press it again: what you said is pasted wherever your cursor is, anywhere on your Mac.**
 
-Hebrew-first (the [ivrit.ai](https://huggingface.co/ivrit-ai/whisper-large-v3-turbo-ggml) model), with a second model for English: each dictation is pasted in the language you spoke. Fully local, free and unlimited: no account, and no audio ever leaves your Mac. One command to install, the same command to update.
+Hebrew-first (the [ivrit.ai](https://huggingface.co/ivrit-ai/whisper-large-v3-turbo-ggml) model), with a second model for English: each dictation is pasted in the language you spoke. Fully local, free and unlimited: no account, and no audio ever leaves your Mac. One command to install; updates are one click in the app.
 
 [לקריאה בעברית](README.he.md)
 
@@ -43,7 +43,11 @@ Prefer push-to-talk? Hold the shortcut while you speak and release at the end; b
 
 ## Update
 
-Run the same command again. It updates what changed and skips the rest. Settings you changed yourself are kept. To restore the recommended settings, add `--reset-settings`:
+When a new version is out, you get one notification and **Update to Speak to Paste …** shows at the top of the parrot's menu. Click it: Speak to Paste closes, updates and opens again by itself, in under a minute, with no Terminal. It never closes in the middle of a dictation: the update waits until the text is pasted. Settings you changed yourself, the models and the Microphone and Accessibility permissions stay as they were (every version is signed with the same certificate, so to macOS it is the same app).
+
+**The only network request the app makes is this version check.** When it opens and once a day, it reads the version number in [install.sh](install.sh) on GitHub and compares it with its own. Nothing else is sent: no audio, no text, no usage data. To turn the check off, untick **Check for Updates** in the parrot's menu.
+
+Running the install command again also updates, and is the way to update from version 0.1.0.2 or older, which have no Update item. It updates what changed and skips the rest. Settings you changed yourself are kept. To restore the recommended settings, add `--reset-settings`:
 
 ```bash
 /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/shacharPash/speak-to-paste/main/install.sh)" _ --reset-settings
@@ -55,6 +59,7 @@ Run the same command again. It updates what changed and skips the rest. Settings
 - **The shortcut does nothing:** another app may already use it. Pick a different shortcut in the app's settings.
 - **An English sentence came out in Hebrew:** this happens occasionally in Auto mode. Pick English from the menu bar icon. If it happens every time, run the command again with `_ --with-english`.
 - **The download was interrupted:** run the same command again; it resumes where it stopped.
+- **An update from the menu did not finish:** Speak to Paste opens again as it was and says so. The details are in `~/Library/Application Support/io.github.shacharpash.opensuperwhisper-he-en/update.log`; running the install command updates it as well.
 
 ## What the script does
 
@@ -62,6 +67,7 @@ Run the same command again. It updates what changed and skips the rest. Settings
 - Downloads Speak to Paste from its [GitHub release](https://github.com/shacharPash/speak-to-paste/releases) and verifies its checksum and its signing certificate before installing. The app is signed with a self-signed certificate and is not notarized by Apple.
 - Downloads the models from Hugging Face (ivrit.ai for Hebrew, ggerganov/whisper.cpp for English) and verifies their checksums.
 - On first install, writes the settings and skips the app's onboarding screen, which would otherwise reset the language to the system language and change the shortcut.
+- When the app is running, asks it to close and waits until no dictation is in progress, then replaces it and opens it again.
 - Everything is in one readable file: [install.sh](install.sh).
 
 ## Credits

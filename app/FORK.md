@@ -34,6 +34,13 @@ check before each dictation when the language setting is **auto**:
 - Each recording in the history shows the model and language that transcribed it. Click that line
   to transcribe the recording again in Hebrew or English; only the history text changes.
 - The app has its own name and its own parrot icon, in the Dock and in the menu bar.
+- In-app updates (`OpenSuperWhisper/Updates/`). When it opens and once a day, the app reads `APP_VERSION`
+  in the repository's `install.sh` on GitHub; that is its only network request, and **Check for Updates**
+  in the menu bar menu turns it off. A newer version shows **Update to Speak to Paste …** at the top of the
+  menu and one notification. Update runs the same `install.sh`, which leaves a `quit-request` file in the
+  app's Application Support folder; the app closes at the first moment no dictation is recording,
+  transcribing or pasting, and the installer replaces it and opens it again. If a dictation keeps it busy
+  for 3 minutes, the installer withdraws the request, leaves the app as it is and exits with code 75.
 
 ## Detection model
 
@@ -52,7 +59,7 @@ footprint: 1.3 GB for this model, 2.1 GB for the ivrit.ai turbo model).
 ## Differences from upstream builds
 
 - Bundle id `io.github.shacharpash.opensuperwhisper-he-en`, name "Speak to Paste",
-  version 0.1.0.2. It has its own settings, models folder and permissions, so it can sit next
+  version 0.1.0.3. It has its own settings, models folder and permissions, so it can sit next
   to an upstream install. Both use the same default shortcut, so run one at a time.
 - Signed with a free self-signed certificate, "shacharPash Code Signing"
   (`Scripts/create-signing-cert.sh`), not an Apple Developer ID, and not notarized. Releases signed with the same certificate keep the app's
@@ -67,13 +74,22 @@ git submodule update --init --recursive
 Scripts/create-signing-cert.sh
 Scripts/build-he-en.sh
 Scripts/test-he-en.sh
+../tests/test-install.sh
 ```
 
-The build script writes the app, a release zip and its sha256 to `app/build/he-en/`. The test
+The build script writes the app, a release zip and its sha256 to `app/build/he-en/`. `Scripts/pin-release.sh`
+then pins that zip's version and sha256 in `install.sh`, and refuses a build signed with another certificate. The test
 script runs the fork's unit tests, and the model tests when both models are present (clips
 are rendered with macOS `say` into a temporary folder; no audio is stored in the repository).
 It signs the test host with the same certificate as the app, so permission entries recorded
-during a test run match the app.
+during a test run match the app. `../tests/test-install.sh` checks the installer's side of an update
+(version comparison, and closing the app only once no dictation is in progress) with a stand-in app in a
+temporary folder.
+
+To try an update before publishing it, point the app at local copies:
+`defaults write io.github.shacharpash.opensuperwhisper-he-en updateScript file:///…/install.sh` and
+`defaults write io.github.shacharpash.opensuperwhisper-he-en updateZipURL file:///…/Speak-to-Paste-….zip`,
+then delete both keys.
 
 `Scripts/make-icons.swift` regenerates `AppIcon.icns` and `tray_icon.pdf`, and
 `Scripts/make-third-party-licenses.sh` regenerates `THIRD_PARTY_LICENSES.md`, which the build
