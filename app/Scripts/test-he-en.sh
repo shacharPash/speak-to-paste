@@ -1,6 +1,6 @@
 #!/bin/bash
 #
-# Runs the Hebrew/English routing tests. The unit tests always run. The model
+# Runs the Hebrew/English routing tests and the update policy tests. The unit tests always run. The model
 # tests run when both models exist; they use clips rendered with macOS `say`
 # into a temporary folder (no audio is committed to the repository).
 #
@@ -57,4 +57,5 @@ xcodebuild test-without-building "${COMMON[@]}" \
   -only-testing:OpenSuperWhisperTests/HebrewEnglishRouterTests \
   -only-testing:OpenSuperWhisperTests/HebrewEnglishModelIntegrationTests \
   -only-testing:OpenSuperWhisperTests/TranscriptionRouteTests \
-  -only-testing:OpenSuperWhisperTests/RecordingRouteStoreTests
+  -only-testing:OpenSuperWhisperTests/RecordingRouteStoreTests \
+  -only-testing:OpenSuperWhisperTests/UpdatePolicyTests

@@ -95,6 +95,9 @@ class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject {
     private var languageItems: [NSMenuItem] = []
     private var copyLastItem: NSMenuItem?
     private var lastRouteItem: NSMenuItem?
+    private var updateItem: NSMenuItem?
+    private var updateSeparator: NSMenuItem?
+    private var checkForUpdatesItem: NSMenuItem?
     private static let quickLanguages = ["auto", "he", "en"]
     private static let quickLanguageTitles = ["auto": "Auto (Hebrew + English)", "he": "Hebrew", "en": "English"]
     private var microphoneService = MicrophoneService.shared
@@ -114,6 +117,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject {
         
         OpenSuperWhisperApp.startTranscriptionQueue()
         observeMicrophoneChanges()
+        Updater.shared.start()
     }
 
     func application(_ sender: NSApplication, openFile filename: String) -> Bool {
@@ -189,6 +193,16 @@ class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject {
         let menu = NSMenu()
         
         menu.autoenablesItems = false
+        let update = NSMenuItem(title: "", action: #selector(updateApp), keyEquivalent: "")
+        update.target = self
+        update.image = NSImage(systemSymbolName: "arrow.down.circle", accessibilityDescription: nil)
+        update.isHidden = true
+        menu.addItem(update)
+        updateItem = update
+        let separator = NSMenuItem.separator()
+        separator.isHidden = true
+        menu.addItem(separator)
+        updateSeparator = separator
         let appName = Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String ?? "Speak to Paste"
         menu.addItem(NSMenuItem(title: appName, action: #selector(openApp), keyEquivalent: "o"))
 
@@ -281,6 +295,10 @@ class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject {
         menu.addItem(microphoneMenu)
         
         menu.addItem(NSMenuItem.separator())
+        let checkItem = NSMenuItem(title: "Check for Updates", action: #selector(toggleUpdateCheck), keyEquivalent: "")
+        checkItem.target = self
+        menu.addItem(checkItem)
+        checkForUpdatesItem = checkItem
         menu.addItem(NSMenuItem(title: "Quit", action: #selector(quitApp), keyEquivalent: "q"))
         
         menu.delegate = self
@@ -301,6 +319,29 @@ class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject {
         showMainWindow()
     }
     
+    @MainActor @objc private func updateApp() {
+        Updater.shared.confirmAndUpdate()
+    }
+
+    @MainActor @objc private func toggleUpdateCheck() {
+        Updater.shared.enabled.toggle()
+    }
+
+    @MainActor private func refreshUpdateItems() {
+        let updater = Updater.shared
+        checkForUpdatesItem?.state = updater.enabled ? .on : .off
+        guard let version = updater.available else {
+            updateItem?.isHidden = true
+            updateSeparator?.isHidden = true
+            return
+        }
+        let activity = updater.activity
+        updateItem?.title = UpdatePolicy.menuTitle(version: version, updating: updater.updating, activity: activity)
+        updateItem?.isEnabled = UpdatePolicy.canStartUpdate(available: version, updating: updater.updating, activity: activity)
+        updateItem?.isHidden = false
+        updateSeparator?.isHidden = false
+    }
+
     @objc private func quitApp() {
         NSApplication.shared.terminate(nil)
     }
@@ -367,6 +408,7 @@ extension AppDelegate: NSWindowDelegate {
 
 extension AppDelegate: NSMenuDelegate {
     func menuWillOpen(_ menu: NSMenu) {
+        MainActor.assumeIsolated { refreshUpdateItems() }
         let latest = RecordingStore.shared.latestCompletedRecording()
         copyLastItem?.isEnabled = latest != nil
         if let label = latest?.routeLabel {
