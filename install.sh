@@ -6,6 +6,7 @@
 # Installs or updates the app, downloads and verifies the models, applies the
 # recommended configuration on first install and launches the app.
 # Safe to re-run: the same command installs and updates. Apple Silicon only.
+# The app's "Update" menu item runs this same script, and its update check reads APP_VERSION below.
 #
 # Usage:
 #   bash install.sh                    install, or update to the pinned versions
@@ -19,6 +20,8 @@ set -euo pipefail
 APP_NAME="Speak to Paste"
 APP_BUNDLE_ID="io.github.shacharpash.opensuperwhisper-he-en"
 APP_VERSION="0.1.0.2"
+# The first version that closes by itself when the installer asks (QUIT_REQUEST), after any dictation in progress.
+QUIT_REQUEST_SINCE="0.1.0.3"
 APP_ZIP_URL="${SPEAK_TO_PASTE_APP_ZIP_URL:-https://github.com/shacharPash/speak-to-paste/releases/download/${APP_VERSION}/Speak-to-Paste-${APP_VERSION}-macos-arm64.zip}"
 APP_ZIP_SHA256="b8dd4be0092c0d0e86fa2d50d47fbdd48c9df56b1312e020e95b905b195fd0d3"
 APP_CERT_SHA256="8b94733dc5420aa47696365f8b3dc18bd461d178206ee4cf4886385b3cbc6184"
@@ -46,12 +49,21 @@ DATA_DIR="$HOME/Library/Application Support/$APP_BUNDLE_ID"
 MODEL_DIR="$DATA_DIR/whisper-models"
 EN_MODEL_DIR="$DATA_DIR/language-id"
 UPSTREAM_MODEL_DIR="$HOME/Library/Application Support/$UPSTREAM_BUNDLE_ID/whisper-models"
+QUIT_REQUEST="$DATA_DIR/quit-request"
+UPDATE_FAILED_FLAG="$DATA_DIR/update-failed"
+# How long the installer waits for a dictation in progress to finish before it leaves the app as it is.
+BUSY_WAIT_SECONDS=180
+# Exit code for "the app stayed busy with a dictation": the app's Update item stays quiet and lets you try later.
+BUSY=75
 
 RESET_SETTINGS=0
 ENGLISH_CHOICE=""
 APP_PATH=""
 UPSTREAM_PATH=""
 WORK_DIR=""
+APP_WAS_RUNNING=0
+OLD_APP=""
+STAGED=""
 
 if [ -t 1 ]; then
   BOLD=$'\033[1m'; GREEN=$'\033[32m'; YELLOW=$'\033[33m'; RED=$'\033[31m'; RESET=$'\033[0m'
@@ -62,11 +74,31 @@ fi
 step() { printf '\n%s==> %s%s\n' "$BOLD" "$1" "$RESET"; }
 ok()   { printf '  %sok%s  %s\n' "$GREEN" "$RESET" "$1"; }
 warn() { printf '  %s!!%s  %s\n' "$YELLOW" "$RESET" "$1"; }
-die()  { printf '\n%sError:%s %s\n' "$RED" "$RESET" "$1" >&2; exit 1; }
+die()  { printf '\n%sError:%s %s\n' "$RED" "$RESET" "$1" >&2; exit "${2:-1}"; }
 
 cleanup() {
   if [ -n "$WORK_DIR" ] && [ -d "$WORK_DIR" ]; then
     rm -rf "$WORK_DIR"
+  fi
+  if [ -n "$STAGED" ] && [ -d "$STAGED" ]; then
+    rm -rf "$STAGED"
+  fi
+}
+
+# On a failure after the app was closed: put the old app back if the new one is not in place, and open the app
+# again. When the update came from the app's Update item and the app is still the old version, it says so on launch.
+reopen_after_failure() {
+  local status=$? app
+  cleanup
+  [ "$status" -ne 0 ] || return 0
+  if [ -n "$OLD_APP" ] && [ -d "$OLD_APP" ] && [ ! -d "$(dirname "$OLD_APP")/$APP_NAME.app" ]; then
+    mv "$OLD_APP" "$(dirname "$OLD_APP")/$APP_NAME.app" 2>/dev/null || true
+  fi
+  if [ "$APP_WAS_RUNNING" = "1" ] && ! app_is_running "$APP_NAME" && app="$(find_app "$APP_NAME")"; then
+    if [ "${SPEAK_TO_PASTE_FROM_APP:-}" = "1" ] && [ "$(app_version "$app")" != "$APP_VERSION" ]; then
+      : > "$UPDATE_FAILED_FLAG" 2>/dev/null || true
+    fi
+    open "$app" >/dev/null 2>&1 || true
   fi
 }
 
@@ -131,18 +163,44 @@ find_app() {
   return 1
 }
 
-app_is_running() { pgrep -f "/$1\\.app/Contents/MacOS/" >/dev/null 2>&1; }
+# -a: when the app's Update item runs this script, the app is one of its ancestors, which pgrep skips otherwise.
+app_is_running() { pgrep -af "/$1\\.app/Contents/MacOS/" >/dev/null 2>&1; }
+
+# The app closes by itself at the first moment no dictation is in progress, so an update never cuts one off.
+# If it stays busy, the request is withdrawn and the app is left as it was.
+request_app_quit() {
+  local waited=0
+  mkdir -p "$DATA_DIR"
+  : > "$QUIT_REQUEST" || die "Could not ask $APP_NAME to close."
+  while [ "$waited" -lt "$BUSY_WAIT_SECONDS" ] && app_is_running "$APP_NAME"; do
+    sleep 1
+    waited=$((waited + 1))
+  done
+  rm -f "$QUIT_REQUEST"
+  if app_is_running "$APP_NAME"; then
+    APP_WAS_RUNNING=0
+    die "$APP_NAME is busy with a dictation. It was left as it was; try again when it is done." "$BUSY"
+  fi
+}
 
 quit_app_if_running() {
-  local name="${1:-$APP_NAME}" bundle_id="${2:-$APP_BUNDLE_ID}" waited=0
+  local name="${1:-$APP_NAME}" bundle_id="${2:-$APP_BUNDLE_ID}" waited=0 running
   app_is_running "$name" || return 1
+  if [ "$name" = "$APP_NAME" ]; then
+    APP_WAS_RUNNING=1
+    running="$(find_app "$APP_NAME")" || running=""
+    if [ -n "$running" ] && ! version_lt "$(app_version "$running")" "$QUIT_REQUEST_SINCE"; then
+      request_app_quit
+      return 0
+    fi
+  fi
   osascript -e "tell application id \"$bundle_id\" to quit" >/dev/null 2>&1 || true
   while [ "$waited" -lt 10 ]; do
     app_is_running "$name" || return 0
     sleep 1
     waited=$((waited + 1))
   done
-  pkill -f "/$name\\.app/Contents/MacOS/" >/dev/null 2>&1 || true
+  pkill -af "/$name\\.app/Contents/MacOS/" >/dev/null 2>&1 || true
   sleep 1
 }
 
@@ -190,13 +248,23 @@ install_app() {
     warn "No write access to $APP_DIR, installing into $target_dir instead"
   fi
 
-  local staged="$target_dir/.$APP_NAME.app.new"
-  rm -rf "$staged"
-  ditto "$src" "$staged" || die "Could not copy $APP_NAME into $target_dir."
+  STAGED="$target_dir/.$APP_NAME.app.new"
+  rm -rf "$STAGED"
+  ditto "$src" "$STAGED" || die "Could not copy $APP_NAME into $target_dir."
 
   quit_app_if_running || true
-  rm -rf "${target_dir:?}/$APP_NAME.app"
-  mv "$staged" "$target_dir/$APP_NAME.app"
+  # Renames only, so a failure halfway leaves an app to put back (see reopen_after_failure).
+  if [ -d "$target_dir/$APP_NAME.app" ]; then
+    OLD_APP="$target_dir/.$APP_NAME.app.old"
+    rm -rf "$OLD_APP"
+    mv "$target_dir/$APP_NAME.app" "$OLD_APP" || die "Could not move the old $APP_NAME aside."
+  fi
+  mv "$STAGED" "$target_dir/$APP_NAME.app" || die "Could not put the new $APP_NAME in place."
+  STAGED=""
+  if [ -n "$OLD_APP" ]; then
+    rm -rf "$OLD_APP"
+    OLD_APP=""
+  fi
 
   APP_PATH="$target_dir/$APP_NAME.app"
   ok "Installed $APP_NAME $APP_VERSION at $APP_PATH"
@@ -412,7 +480,8 @@ EOF
   fi
   cat <<EOF
 
-${BOLD}To update later:${RESET} run the same command again. The permissions stay.
+${BOLD}To update later:${RESET} choose "Update to $APP_NAME ..." in the menu bar icon when it shows
+up, or run the same command again. Settings and permissions stay.
 EOF
   if [ -n "$UPSTREAM_PATH" ]; then
     cat <<EOF
@@ -426,7 +495,7 @@ EOF
 
 main() {
   parse_args "$@"
-  trap cleanup EXIT
+  trap reopen_after_failure EXIT
   printf '%sspeak-to-paste: Speak to Paste + ivrit.ai%s\n' "$BOLD" "$RESET"
   check_platform
   install_app
