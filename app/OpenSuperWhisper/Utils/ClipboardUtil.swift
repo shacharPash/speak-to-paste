@@ -4,26 +4,41 @@ import Carbon
 
 class ClipboardUtil {
     
-    static func insertText(_ text: String) {
-        let pasteboard = NSPasteboard.general
-        
-        // Save current pasteboard contents
-        let savedContents = saveCurrentPasteboardContents()
-        
+    static func insertText(
+        _ text: String,
+        keepInClipboard: Bool = AppPreferences.shared.alwaysCopyToClipboard,
+        pasteboard: NSPasteboard = .general,
+        paste: () -> Void = simulatePaste,
+        waitBeforeRestore: () -> Void = { Thread.sleep(forTimeInterval: 0.1) }
+    ) {
+        guard !text.isEmpty else { return }
+
+        // Save current pasteboard contents only when we will restore them
+        let savedContents = keepInClipboard ? nil : saveCurrentPasteboardContents(from: pasteboard)
+
         // Set new text to pasteboard
-        pasteboard.declareTypes([.string], owner: nil)
-        pasteboard.setString(text, forType: .string)
-        
+        copyToClipboard(text, pasteboard: pasteboard)
+
         // Simulate Cmd+V using layout-aware keycode resolution
-        simulatePaste()
-        
+        paste()
+
+        if keepInClipboard {
+            return
+        }
+
         // Add a small delay to ensure paste operation completes
-        Thread.sleep(forTimeInterval: 0.1)
-        
+        waitBeforeRestore()
+
         // Restore original contents
         if let contents = savedContents {
-            restorePasteboardContents(contents)
+            restorePasteboardContents(contents, to: pasteboard)
         }
+    }
+
+    static func copyToClipboard(_ text: String, pasteboard: NSPasteboard = .general) {
+        guard !text.isEmpty else { return }
+        pasteboard.clearContents()
+        pasteboard.setString(text, forType: .string)
     }
     
     private static func simulatePaste() {
@@ -126,8 +141,7 @@ class ClipboardUtil {
         return nil
     }
     
-    private static func saveCurrentPasteboardContents() -> ([NSPasteboard.PasteboardType: Any], [NSPasteboard.PasteboardType])? {
-        let pasteboard = NSPasteboard.general
+    private static func saveCurrentPasteboardContents(from pasteboard: NSPasteboard = .general) -> ([NSPasteboard.PasteboardType: Any], [NSPasteboard.PasteboardType])? {
         let types = pasteboard.types ?? []
         
         guard !types.isEmpty else { return nil }
@@ -147,8 +161,10 @@ class ClipboardUtil {
         return (!savedContents.isEmpty) ? (savedContents, types) : nil
     }
     
-    private static func restorePasteboardContents(_ contents: ([NSPasteboard.PasteboardType: Any], [NSPasteboard.PasteboardType])) {
-        let pasteboard = NSPasteboard.general
+    private static func restorePasteboardContents(
+        _ contents: ([NSPasteboard.PasteboardType: Any], [NSPasteboard.PasteboardType]),
+        to pasteboard: NSPasteboard = .general
+    ) {
         let (savedContents, types) = contents
         
         pasteboard.declareTypes(types, owner: nil)

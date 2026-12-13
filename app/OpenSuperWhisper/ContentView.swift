@@ -237,6 +237,10 @@ class ContentViewModel: ObservableObject {
                             self.currentSearchQuery = ""
                         }
                         self.recordings.insert(newRecording, at: 0)
+                        
+                        if AppPreferences.shared.alwaysCopyToClipboard {
+                            ClipboardUtil.copyToClipboard(text)
+                        }
                     }
 
                     print("Transcription result: \(text)")

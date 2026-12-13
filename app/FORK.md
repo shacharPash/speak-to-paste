@@ -29,8 +29,10 @@ check before each dictation when the language setting is **auto**:
 - The menu bar menu has Auto (Hebrew + English), Hebrew and English at the top level; the other
   languages are under Other Languages.
 - Copy Last Transcription in the menu bar copies the newest transcription, for a dictation that
-  did not paste because no text field had focus. The line under it shows which model and
-  language produced it.
+  did not paste because no text field had focus. Always Copy to Clipboard right under it (also in
+  Settings → Transcription → Output Options) keeps every transcription in the clipboard instead of
+  restoring the previous clipboard after pasting, so dictations are still ready to paste even when
+  no text field was focused. The line under it shows which model and language produced it.
 - Each recording in the history shows the model and language that transcribed it. Click that line
   to transcribe the recording again in Hebrew or English; only the history text changes.
 - The app has its own name and its own parrot icon, in the Dock and in the menu bar.

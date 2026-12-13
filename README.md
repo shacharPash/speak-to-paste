@@ -39,7 +39,7 @@ Then grant two one-time permissions in the app window by clicking **Grant Access
 
 Prefer push-to-talk? Hold the shortcut while you speak and release at the end; both styles work. The shortcut can be changed in the app's settings. The first transcription after launch is slower while the model loads.
 
-**Languages:** tuned for Hebrew, including English terms inside Hebrew sentences, which come out in Latin letters (PR, full access, KPI). With the English model, full English sentences are detected and pasted in English. The parrot in the menu bar switches between Auto, Hebrew and English, and can copy the last transcription.
+**Languages:** tuned for Hebrew, including English terms inside Hebrew sentences, which come out in Latin letters (PR, full access, KPI). With the English model, full English sentences are detected and pasted in English. The parrot in the menu bar switches between Auto, Hebrew and English, copies the last transcription, and lets you enable **Always Copy to Clipboard** to keep every dictation in the clipboard even if no text field was focused.
 
 ## Update
 

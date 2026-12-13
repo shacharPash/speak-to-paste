@@ -94,6 +94,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject {
     private var languageSubmenu: NSMenu?
     private var languageItems: [NSMenuItem] = []
     private var copyLastItem: NSMenuItem?
+    private var alwaysCopyItem: NSMenuItem?
     private var lastRouteItem: NSMenuItem?
     private var updateItem: NSMenuItem?
     private var updateSeparator: NSMenuItem?
@@ -211,6 +212,12 @@ class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject {
         copyItem.target = self
         menu.addItem(copyItem)
         copyLastItem = copyItem
+        let alwaysCopy = NSMenuItem(title: "Always Copy to Clipboard", action: #selector(toggleAlwaysCopyToClipboard), keyEquivalent: "")
+        alwaysCopy.target = self
+        alwaysCopy.state = AppPreferences.shared.alwaysCopyToClipboard ? .on : .off
+        alwaysCopy.toolTip = "Keep every transcription in the clipboard after pasting, instead of restoring your previous clipboard."
+        menu.addItem(alwaysCopy)
+        alwaysCopyItem = alwaysCopy
         let routeItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
         routeItem.isEnabled = false
         routeItem.isHidden = true
@@ -376,8 +383,14 @@ class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject {
 
     @MainActor @objc private func copyLastTranscription() {
         guard let text = RecordingStore.shared.latestCompletedRecording()?.transcription else { return }
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(text, forType: .string)
+        ClipboardUtil.copyToClipboard(text)
+    }
+
+    @objc private func toggleAlwaysCopyToClipboard() {
+        let newValue = !AppPreferences.shared.alwaysCopyToClipboard
+        AppPreferences.shared.alwaysCopyToClipboard = newValue
+        alwaysCopyItem?.state = newValue ? .on : .off
+        NotificationCenter.default.post(name: .appPreferencesAlwaysCopyChanged, object: nil)
     }
     
     func showMainWindow() {
@@ -409,6 +422,7 @@ extension AppDelegate: NSWindowDelegate {
 extension AppDelegate: NSMenuDelegate {
     func menuWillOpen(_ menu: NSMenu) {
         MainActor.assumeIsolated { refreshUpdateItems() }
+        alwaysCopyItem?.state = AppPreferences.shared.alwaysCopyToClipboard ? .on : .off
         let latest = RecordingStore.shared.latestCompletedRecording()
         copyLastItem?.isEnabled = latest != nil
         if let label = latest?.routeLabel {
