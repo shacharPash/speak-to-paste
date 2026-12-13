@@ -1,0 +1,78 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    name: Build & Test (macOS arm64)
+    runs-on: macos-15
+    timeout-minutes: 35
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Install build dependencies
+        run: |
+          set -euo pipefail
+          pkgs=()
+          command -v cmake >/dev/null || pkgs+=(cmake)
+          command -v cargo >/dev/null || pkgs+=(rust)
+          [ -f /opt/homebrew/opt/libomp/include/omp.h ] || pkgs+=(libomp)
+          if [ "${#pkgs[@]}" -gt 0 ]; then
+            brew install "${pkgs[@]}"
+          fi
+          if command -v rustup >/dev/null; then
+            rustup target add aarch64-apple-darwin
+          fi
+
+      - name: Cache libomp
+        uses: actions/cache@v4
+        with:
+          path: app/build/libomp-macos14
+          key: libomp-macos14-${{ hashFiles('app/Scripts/build-libomp.sh') }}
+
+      - name: Cache SwiftPM packages
+        uses: actions/cache@v4
+        with:
+          path: app/SourcePackages
+          key: swiftpm-${{ hashFiles('app/Package.resolved', 'app/OpenSuperWhisper.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
+          restore-keys: |
+            swiftpm-
+
+      - name: Run installer self-tests
+        run: ./tests/test-install.sh
+
+      - name: Build app (ad-hoc signed)
+        working-directory: app
+        env:
+          SIGN_IDENTITY: "-"
+        run: |
+          DEVELOPER_DIR="$(xcode-select -p)" ./Scripts/build-he-en.sh
+
+      - name: Run unit tests
+        working-directory: app
+        env:
+          SIGN_IDENTITY: "-"
+        run: |
+          DEVELOPER_DIR="$(xcode-select -p)" ./Scripts/test-he-en.sh
+
+      - name: Upload ad-hoc build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Speak-to-Paste-ci-${{ github.sha }}
+          path: |
+            app/build/he-en/Speak-to-Paste-*-macos-arm64.zip
+            app/build/he-en/Speak-to-Paste-*-macos-arm64.zip.sha256
+          retention-days: 7
