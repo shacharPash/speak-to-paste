@@ -26,11 +26,17 @@ fi
 
 FIXTURES="$(mktemp -d "${TMPDIR:-/tmp}/osw-he-en.XXXXXX")"
 trap 'rm -rf "$FIXTURES"' EXIT
-say -v Carmit --file-format=WAVE --data-format=LEI16@16000 -o "$FIXTURES/hebrew.wav" "תזכיר לי מחר בבוקר לבדוק את הבדיקות"
-say -v Samantha --file-format=WAVE --data-format=LEI16@16000 -o "$FIXTURES/english.wav" "Can you take a look at my pull request when you have a minute?"
-for f in hebrew english; do
-  [ "$(stat -f %z "$FIXTURES/$f.wav")" -gt 8192 ] || { echo "say produced an empty $f.wav"; exit 1; }
-done
+HEBREW_WAV=""
+ENGLISH_WAV=""
+if [ -f "$MAIN_MODEL" ] && [ -f "$DETECTOR_MODEL" ]; then
+  HEBREW_WAV="$FIXTURES/hebrew.wav"
+  ENGLISH_WAV="$FIXTURES/english.wav"
+  say -v Carmit --file-format=WAVE --data-format=LEI16@16000 -o "$HEBREW_WAV" "תזכיר לי מחר בבוקר לבדוק את הבדיקות"
+  say -v Samantha --file-format=WAVE --data-format=LEI16@16000 -o "$ENGLISH_WAV" "Can you take a look at my pull request when you have a minute?"
+  for f in "$HEBREW_WAV" "$ENGLISH_WAV"; do
+    [ "$(stat -f %z "$f")" -gt 8192 ] || { echo "say produced an empty $(basename "$f")"; exit 1; }
+  done
+fi
 
 [ -f libwhisper/build/libwhisper.xcodeproj/project.pbxproj ] || cmake -G Xcode -B libwhisper/build -S libwhisper >/dev/null
 
@@ -51,8 +57,8 @@ fi
 
 TEST_RUNNER_OSW_TEST_MAIN_MODEL="$MAIN_MODEL" \
 TEST_RUNNER_OSW_TEST_DETECTOR_MODEL="$DETECTOR_MODEL" \
-TEST_RUNNER_OSW_TEST_HEBREW_WAV="$FIXTURES/hebrew.wav" \
-TEST_RUNNER_OSW_TEST_ENGLISH_WAV="$FIXTURES/english.wav" \
+TEST_RUNNER_OSW_TEST_HEBREW_WAV="$HEBREW_WAV" \
+TEST_RUNNER_OSW_TEST_ENGLISH_WAV="$ENGLISH_WAV" \
 xcodebuild test-without-building "${COMMON[@]}" \
   -only-testing:OpenSuperWhisperTests/HebrewEnglishRouterTests \
   -only-testing:OpenSuperWhisperTests/HebrewEnglishModelIntegrationTests \

@@ -1,0 +1,218 @@
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Numeric version to build (e.g. 0.1.0.4)"
+        required: true
+        type: string
+      draft:
+        description: "Create as Draft Release (safe for testing before publishing)"
+        required: false
+        default: true
+        type: boolean
+      pin_install_sh:
+        description: "Also commit & push install.sh + version bump (only allowed when draft=false and running on main)"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    name: Build, Sign & Release (macOS arm64)
+    runs-on: macos-15
+    timeout-minutes: 40
+
+    steps:
+      - name: Validate inputs
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+          INPUT_DRAFT: ${{ inputs.draft }}
+          INPUT_PIN: ${{ inputs.pin_install_sh }}
+        run: |
+          set -euo pipefail
+          if ! printf '%s' "$INPUT_VERSION" | grep -Eq '^[0-9]+(\.[0-9]+)*$'; then
+            echo "Error: version '$INPUT_VERSION' must be numeric dotted (e.g. 0.1.0.4)." >&2
+            exit 1
+          fi
+          if [ "$INPUT_PIN" = "true" ]; then
+            if [ "$INPUT_DRAFT" = "true" ]; then
+              echo "Error: pin_install_sh cannot be enabled for a draft release." >&2
+              exit 1
+            fi
+            if [ "${GITHUB_REF}" != "refs/heads/main" ]; then
+              echo "Error: pin_install_sh can only be run from main (got ${GITHUB_REF})." >&2
+              exit 1
+            fi
+          fi
+
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Set MARKETING_VERSION
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          sed -i '' -E "s/(MARKETING_VERSION = )[0-9]+(\.[0-9]+)*;/\1${VERSION};/g" \
+            app/OpenSuperWhisper.xcodeproj/project.pbxproj
+          grep -n "MARKETING_VERSION" app/OpenSuperWhisper.xcodeproj/project.pbxproj
+
+      - name: Install build dependencies
+        run: |
+          set -euo pipefail
+          pkgs=()
+          command -v cmake >/dev/null || pkgs+=(cmake)
+          command -v cargo >/dev/null || pkgs+=(rust)
+          [ -f /opt/homebrew/opt/libomp/include/omp.h ] || pkgs+=(libomp)
+          if [ "${#pkgs[@]}" -gt 0 ]; then
+            brew install "${pkgs[@]}"
+          fi
+          if command -v rustup >/dev/null; then
+            rustup target add aarch64-apple-darwin
+          fi
+
+      - name: Cache libomp
+        uses: actions/cache@v4
+        with:
+          path: app/build/libomp-macos14
+          key: libomp-macos14-${{ hashFiles('app/Scripts/build-libomp.sh') }}
+
+      - name: Cache SwiftPM packages
+        uses: actions/cache@v4
+        with:
+          path: app/SourcePackages
+          key: swiftpm-${{ hashFiles('app/Package.resolved', 'app/OpenSuperWhisper.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
+          restore-keys: |
+            swiftpm-
+
+      - name: Import signing certificate into temporary Keychain
+        env:
+          SIGNING_CERT_P12_BASE64: ${{ secrets.SIGNING_CERT_P12_BASE64 }}
+          SIGNING_CERT_PASSWORD: ${{ secrets.SIGNING_CERT_PASSWORD }}
+        run: |
+          set -euo pipefail
+          [ -n "$SIGNING_CERT_P12_BASE64" ] || { echo "Error: SIGNING_CERT_P12_BASE64 secret is missing." >&2; exit 1; }
+          [ -n "$SIGNING_CERT_PASSWORD" ] || { echo "Error: SIGNING_CERT_PASSWORD secret is missing." >&2; exit 1; }
+
+          KEYCHAIN_PATH="$RUNNER_TEMP/speak-to-paste-signing.keychain-db"
+          KEYCHAIN_PASS="$(uuidgen)"
+          CERT_PATH="$RUNNER_TEMP/signing-cert.p12"
+
+          printf '%s' "$SIGNING_CERT_P12_BASE64" | base64 --decode > "$CERT_PATH"
+          security create-keychain -p "$KEYCHAIN_PASS" "$KEYCHAIN_PATH"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
+          security unlock-keychain -p "$KEYCHAIN_PASS" "$KEYCHAIN_PATH"
+          security import "$CERT_PATH" -k "$KEYCHAIN_PATH" -P "$SIGNING_CERT_PASSWORD" -T /usr/bin/codesign -T /usr/bin/security
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KEYCHAIN_PASS" "$KEYCHAIN_PATH"
+          security list-keychains -d user -s "$KEYCHAIN_PATH" login.keychain-db
+          rm -f "$CERT_PATH"
+
+          security find-identity -p codesigning "$KEYCHAIN_PATH"
+
+      - name: Run installer self-tests
+        run: ./tests/test-install.sh
+
+      - name: Build and sign app
+        working-directory: app
+        run: |
+          DEVELOPER_DIR="$(xcode-select -p)" ./Scripts/build-he-en.sh
+
+      - name: Verify certificate matches install.sh
+        working-directory: app
+        run: |
+          set -euo pipefail
+          APP="build/he-en/Speak to Paste.app"
+          CERTS="$(mktemp -d)"
+          trap 'rm -rf "$CERTS"' EXIT
+          codesign -d --extract-certificates="$CERTS/cert" "$APP" >/dev/null 2>&1
+          CERT_SHA256="$(shasum -a 256 "$CERTS/cert0" | cut -d' ' -f1)"
+          PINNED_CERT="$(sed -n 's/^APP_CERT_SHA256="\([^"]*\)"$/\1/p' ../install.sh)"
+          echo "Built cert sha256:  $CERT_SHA256"
+          echo "Pinned cert sha256: $PINNED_CERT"
+          [ "$CERT_SHA256" = "$PINNED_CERT" ] || { echo "Error: certificate mismatch!" >&2; exit 1; }
+
+      - name: Run unit tests
+        working-directory: app
+        run: |
+          DEVELOPER_DIR="$(xcode-select -p)" ./Scripts/test-he-en.sh
+
+      - name: Upload signed build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Speak-to-Paste-${{ inputs.version }}-signed
+          path: |
+            app/build/he-en/Speak-to-Paste-${{ inputs.version }}-macos-arm64.zip
+            app/build/he-en/Speak-to-Paste-${{ inputs.version }}-macos-arm64.zip.sha256
+          retention-days: 14
+
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+          IS_DRAFT: ${{ inputs.draft }}
+        run: |
+          set -euo pipefail
+          ZIP="app/build/he-en/Speak-to-Paste-${VERSION}-macos-arm64.zip"
+          SHA_FILE="${ZIP}.sha256"
+          ZIP_SHA256="$(cut -d' ' -f1 "$SHA_FILE")"
+
+          NOTES=$(cat <<EOF
+          Signed build of **Speak to Paste ${VERSION}** from \`${GITHUB_REF_NAME}\` (\`${GITHUB_SHA::7}\`).
+
+          - **Zip:** \`$(basename "$ZIP")\`
+          - **SHA-256:** \`${ZIP_SHA256}\`
+          EOF
+          )
+
+          # Check if a release with this tag already exists
+          EXISTING_JSON="$(gh release view "$VERSION" --json isDraft,url 2>/dev/null || true)"
+          if [ -n "$EXISTING_JSON" ]; then
+            EXISTING_IS_DRAFT="$(printf '%s' "$EXISTING_JSON" | jq -r '.isDraft')"
+            if [ "$EXISTING_IS_DRAFT" != "true" ]; then
+              echo "Error: published release $VERSION already exists." >&2
+              exit 1
+            fi
+            echo "Updating existing draft release $VERSION..."
+            gh release upload "$VERSION" "$ZIP" "$SHA_FILE" --clobber
+            if [ "$IS_DRAFT" = "true" ]; then
+              gh release edit "$VERSION" --title "Speak to Paste ${VERSION}" --notes "$NOTES" --target "$GITHUB_SHA"
+            else
+              gh release edit "$VERSION" --title "Speak to Paste ${VERSION}" --notes "$NOTES" --target "$GITHUB_SHA" --draft=false
+            fi
+          else
+            FLAGS=(--title "Speak to Paste ${VERSION}" --notes "$NOTES" --target "$GITHUB_SHA")
+            if [ "$IS_DRAFT" = "true" ]; then
+              FLAGS+=(--draft)
+            fi
+            gh release create "$VERSION" "$ZIP" "$SHA_FILE" "${FLAGS[@]}"
+          fi
+
+      - name: Pin release in install.sh and push (optional)
+        if: inputs.pin_install_sh == true && inputs.draft == false
+        working-directory: app
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          ./Scripts/pin-release.sh
+          cd ..
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add install.sh app/OpenSuperWhisper.xcodeproj/project.pbxproj
+          git commit -m "Release Speak to Paste ${VERSION}"
+          git push origin HEAD:main
+
+      - name: Clean up temporary Keychain
+        if: always()
+        run: |
+          rm -f "$RUNNER_TEMP/signing-cert.p12"
+          if [ -f "$RUNNER_TEMP/speak-to-paste-signing.keychain-db" ]; then
+            security delete-keychain "$RUNNER_TEMP/speak-to-paste-signing.keychain-db" || true
+          fi
