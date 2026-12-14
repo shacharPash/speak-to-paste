@@ -142,6 +142,17 @@ class SettingsViewModel: ObservableObject {
         }
     }
     
+    @Published var alwaysCopyToClipboard: Bool {
+        didSet {
+            if AppPreferences.shared.alwaysCopyToClipboard != alwaysCopyToClipboard {
+                AppPreferences.shared.alwaysCopyToClipboard = alwaysCopyToClipboard
+                NotificationCenter.default.post(name: .appPreferencesAlwaysCopyChanged, object: nil)
+            }
+        }
+    }
+    
+    private var alwaysCopyObserver: AnyCancellable?
+    
     init() {
         let prefs = AppPreferences.shared
         self.selectedEngine = prefs.selectedEngine
@@ -161,6 +172,7 @@ class SettingsViewModel: ObservableObject {
         self.modifierOnlyHotkey = ModifierKey(rawValue: prefs.modifierOnlyHotkey) ?? .none
         self.holdToRecord = prefs.holdToRecord
         self.addSpaceAfterSentence = prefs.addSpaceAfterSentence
+        self.alwaysCopyToClipboard = prefs.alwaysCopyToClipboard
         
         if let savedPath = prefs.selectedWhisperModelPath ?? prefs.selectedModelPath {
             self.selectedModelURL = URL(fileURLWithPath: savedPath)
@@ -168,6 +180,16 @@ class SettingsViewModel: ObservableObject {
         loadAvailableModels()
         initializeDownloadableModels()
         initializeFluidAudioModels()
+        
+        alwaysCopyObserver = NotificationCenter.default.publisher(for: .appPreferencesAlwaysCopyChanged)
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in
+                guard let self else { return }
+                let value = AppPreferences.shared.alwaysCopyToClipboard
+                if self.alwaysCopyToClipboard != value {
+                    self.alwaysCopyToClipboard = value
+                }
+            }
     }
     
     func initializeFluidAudioModels() {
@@ -871,6 +893,20 @@ struct SettingsView: View {
                             }
                             Spacer()
                             Toggle("", isOn: $viewModel.addSpaceAfterSentence)
+                                .toggleStyle(SwitchToggleStyle(tint: Color.accentColor))
+                                .labelsHidden()
+                        }
+                        
+                        HStack {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Always Copy to Clipboard")
+                                    .font(.subheadline)
+                                Text("Keep each transcription in the clipboard after pasting, instead of restoring the previous clipboard")
+                                    .font(.caption)
+                                    .foregroundColor(.secondary)
+                            }
+                            Spacer()
+                            Toggle("", isOn: $viewModel.alwaysCopyToClipboard)
                                 .toggleStyle(SwitchToggleStyle(tint: Color.accentColor))
                                 .labelsHidden()
                         }
