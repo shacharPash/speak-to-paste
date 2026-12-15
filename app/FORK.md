@@ -36,6 +36,7 @@ check before each dictation when the language setting is **auto**:
 - Each recording in the history shows the model and language that transcribed it. Click that line
   to transcribe the recording again in Hebrew or English; only the history text changes.
 - The app has its own name and its own parrot icon, in the Dock and in the menu bar.
+- Every row of the menu bar menu has an icon; the row with the app's name shows the app's icon.
 - In-app updates (`OpenSuperWhisper/Updates/`). When it opens and once a day, the app reads `APP_VERSION`
   in the repository's `install.sh` on GitHub; that is its only network request, and **Check for Updates**
   in the menu bar menu turns it off. A newer version shows **Update to Speak to Paste …** at the top of the

@@ -101,6 +101,12 @@ class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject {
     private var checkForUpdatesItem: NSMenuItem?
     private static let quickLanguages = ["auto", "he", "en"]
     private static let quickLanguageTitles = ["auto": "Auto (Hebrew + English)", "he": "Hebrew", "en": "English"]
+    private static let quickLanguageIcons = ["auto": "wand.and.stars", "he": "character.he", "en": "character"]
+
+    /// An SF Symbol for a status bar menu row.
+    private static func menuIcon(_ name: String) -> NSImage? {
+        NSImage(systemSymbolName: name, accessibilityDescription: nil)
+    }
     private var microphoneService = MicrophoneService.shared
     private var microphoneObserver: AnyCancellable?
     
@@ -205,31 +211,43 @@ class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject {
         menu.addItem(separator)
         updateSeparator = separator
         let appName = Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String ?? "Speak to Paste"
-        menu.addItem(NSMenuItem(title: appName, action: #selector(openApp), keyEquivalent: "o"))
+        let openItem = NSMenuItem(title: appName, action: #selector(openApp), keyEquivalent: "o")
+        // The app's own icon at menu size, for the row that opens the app.
+        if let appIcon = NSApp.applicationIconImage?.copy() as? NSImage {
+            appIcon.size = NSSize(width: 16, height: 16)
+            openItem.image = appIcon
+        }
+        menu.addItem(openItem)
 
         menu.addItem(NSMenuItem.separator())
         let copyItem = NSMenuItem(title: "Copy Last Transcription", action: #selector(copyLastTranscription), keyEquivalent: "")
         copyItem.target = self
+        copyItem.image = Self.menuIcon("doc.on.clipboard")
         menu.addItem(copyItem)
         copyLastItem = copyItem
         let alwaysCopy = NSMenuItem(title: "Always Copy to Clipboard", action: #selector(toggleAlwaysCopyToClipboard), keyEquivalent: "")
         alwaysCopy.target = self
         alwaysCopy.state = AppPreferences.shared.alwaysCopyToClipboard ? .on : .off
         alwaysCopy.toolTip = "Keep every transcription in the clipboard after pasting, instead of restoring your previous clipboard."
+        alwaysCopy.image = Self.menuIcon("clipboard")
         menu.addItem(alwaysCopy)
         alwaysCopyItem = alwaysCopy
         let routeItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
         routeItem.isEnabled = false
         routeItem.isHidden = true
+        routeItem.image = Self.menuIcon("info.circle")
         menu.addItem(routeItem)
         lastRouteItem = routeItem
 
         menu.addItem(NSMenuItem.separator())
         languageItems = []
         for languageCode in Self.quickLanguages {
-            menu.addItem(makeLanguageItem(languageCode, title: Self.quickLanguageTitles[languageCode] ?? languageCode))
+            let item = makeLanguageItem(languageCode, title: Self.quickLanguageTitles[languageCode] ?? languageCode)
+            item.image = Self.quickLanguageIcons[languageCode].flatMap { Self.menuIcon($0) }
+            menu.addItem(item)
         }
         let otherLanguagesItem = NSMenuItem(title: "Other Languages", action: nil, keyEquivalent: "")
+        otherLanguagesItem.image = Self.menuIcon("globe")
         languageSubmenu = NSMenu()
         for languageCode in LanguageUtil.availableLanguages where !Self.quickLanguages.contains(languageCode) {
             languageSubmenu?.addItem(makeLanguageItem(languageCode, title: LanguageUtil.languageNames[languageCode] ?? languageCode))
@@ -248,6 +266,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject {
         menu.addItem(NSMenuItem.separator())
         
         let microphoneMenu = NSMenuItem(title: "Microphone", action: nil, keyEquivalent: "")
+        microphoneMenu.image = Self.menuIcon("mic")
         let submenu = NSMenu()
         
         let microphones = microphoneService.availableMicrophones
@@ -304,9 +323,12 @@ class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject {
         menu.addItem(NSMenuItem.separator())
         let checkItem = NSMenuItem(title: "Check for Updates", action: #selector(toggleUpdateCheck), keyEquivalent: "")
         checkItem.target = self
+        checkItem.image = Self.menuIcon("arrow.triangle.2.circlepath")
         menu.addItem(checkItem)
         checkForUpdatesItem = checkItem
-        menu.addItem(NSMenuItem(title: "Quit", action: #selector(quitApp), keyEquivalent: "q"))
+        let quitItem = NSMenuItem(title: "Quit", action: #selector(quitApp), keyEquivalent: "q")
+        quitItem.image = Self.menuIcon("power")
+        menu.addItem(quitItem)
         
         menu.delegate = self
         statusItem?.menu = menu
