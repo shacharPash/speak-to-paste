@@ -19,11 +19,11 @@ set -euo pipefail
 
 APP_NAME="Speak to Paste"
 APP_BUNDLE_ID="io.github.shacharpash.opensuperwhisper-he-en"
-APP_VERSION="0.1.0.5"
+APP_VERSION="0.1.0.6"
 # The first version that closes by itself when the installer asks (QUIT_REQUEST), after any dictation in progress.
 QUIT_REQUEST_SINCE="0.1.0.3"
 APP_ZIP_URL="${SPEAK_TO_PASTE_APP_ZIP_URL:-https://github.com/shacharPash/speak-to-paste/releases/download/${APP_VERSION}/Speak-to-Paste-${APP_VERSION}-macos-arm64.zip}"
-APP_ZIP_SHA256="5905aab440a123ebb164f5e6677e25b2c12b13f9b1a281f6d5472785b74e96e2"
+APP_ZIP_SHA256="ff4a8103d8a8f163645d8f5feb2c0f2c61c570742580101d7588b7cd7a583ceb"
 APP_CERT_SHA256="8b94733dc5420aa47696365f8b3dc18bd461d178206ee4cf4886385b3cbc6184"
 
 UPSTREAM_APP_NAME="OpenSuperWhisper"
