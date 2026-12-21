@@ -91,6 +91,7 @@ class AppState: ObservableObject {
 class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject {
     private var statusItem: NSStatusItem?
     private var mainWindow: NSWindow?
+    private var languageMenuItem: NSMenuItem?
     private var languageSubmenu: NSMenu?
     private var languageItems: [NSMenuItem] = []
     private var copyLastItem: NSMenuItem?
@@ -106,6 +107,16 @@ class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject {
     /// An SF Symbol for a status bar menu row.
     private static func menuIcon(_ name: String) -> NSImage? {
         NSImage(systemSymbolName: name, accessibilityDescription: nil)
+    }
+
+    private static func languageMenuTitle(for languageCode: String) -> String {
+        let label: String
+        if languageCode == "auto" {
+            label = "Auto (He + En)"
+        } else {
+            label = quickLanguageTitles[languageCode] ?? LanguageUtil.languageNames[languageCode] ?? languageCode
+        }
+        return "Language: \(label)"
     }
     private var microphoneService = MicrophoneService.shared
     private var microphoneObservers = Set<AnyCancellable>()
@@ -257,20 +268,23 @@ class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject {
         lastRouteItem = routeItem
 
         menu.addItem(NSMenuItem.separator())
+        let langMenuItem = NSMenuItem(
+            title: Self.languageMenuTitle(for: AppPreferences.shared.whisperLanguage),
+            action: nil,
+            keyEquivalent: ""
+        )
+        langMenuItem.image = Self.menuIcon("globe")
+        let langSubmenu = NSMenu()
         languageItems = []
         for languageCode in Self.quickLanguages {
             let item = makeLanguageItem(languageCode, title: Self.quickLanguageTitles[languageCode] ?? languageCode)
             item.image = Self.quickLanguageIcons[languageCode].flatMap { Self.menuIcon($0) }
-            menu.addItem(item)
+            langSubmenu.addItem(item)
         }
-        let otherLanguagesItem = NSMenuItem(title: "Other Languages", action: nil, keyEquivalent: "")
-        otherLanguagesItem.image = Self.menuIcon("globe")
-        languageSubmenu = NSMenu()
-        for languageCode in LanguageUtil.availableLanguages where !Self.quickLanguages.contains(languageCode) {
-            languageSubmenu?.addItem(makeLanguageItem(languageCode, title: LanguageUtil.languageNames[languageCode] ?? languageCode))
-        }
-        otherLanguagesItem.submenu = languageSubmenu
-        menu.addItem(otherLanguagesItem)
+        langMenuItem.submenu = langSubmenu
+        menu.addItem(langMenuItem)
+        languageMenuItem = langMenuItem
+        languageSubmenu = langSubmenu
         
         menu.addItem(NSMenuItem.separator())
         
@@ -392,6 +406,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject {
     
     private func updateLanguageMenuSelection() {
         let currentLanguage = AppPreferences.shared.whisperLanguage
+        languageMenuItem?.title = Self.languageMenuTitle(for: currentLanguage)
         for item in languageItems {
             if let languageCode = item.representedObject as? String {
                 item.state = (languageCode == currentLanguage) ? .on : .off
@@ -445,6 +460,7 @@ extension AppDelegate: NSWindowDelegate {
 extension AppDelegate: NSMenuDelegate {
     func menuWillOpen(_ menu: NSMenu) {
         MainActor.assumeIsolated { refreshUpdateItems() }
+        updateLanguageMenuSelection()
         alwaysCopyItem?.state = AppPreferences.shared.alwaysCopyToClipboard ? .on : .off
         let latest = RecordingStore.shared.latestCompletedRecording()
         copyLastItem?.isEnabled = latest != nil

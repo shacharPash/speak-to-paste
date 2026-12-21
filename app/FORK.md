@@ -26,8 +26,8 @@ check before each dictation when the language setting is **auto**:
 
 ## Other changes
 
-- The menu bar menu has Auto (Hebrew + English), Hebrew and English at the top level; the other
-  languages are under Other Languages.
+- The menu bar menu shows the active language on a single **Language: …** row with a submenu for
+  Auto (Hebrew + English), Hebrew and English; all other languages remain available in Settings.
 - Copy Last Transcription in the menu bar copies the newest transcription, for a dictation that
   did not paste because no text field had focus. Always Copy to Clipboard right under it (also in
   Settings → Transcription → Output Options) keeps every transcription in the clipboard instead of
