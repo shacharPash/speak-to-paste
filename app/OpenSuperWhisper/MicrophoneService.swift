@@ -96,41 +96,51 @@ class MicrophoneService: ObservableObject {
         }
     }
     
+    static func isBluetoothTransport(_ transportType: UInt32) -> Bool {
+        transportType == kAudioDeviceTransportTypeBluetooth ||
+        transportType == kAudioDeviceTransportTypeBluetoothLE
+    }
+
+    static func classifyIsBuiltIn(
+        uniqueID: String,
+        name: String,
+        manufacturer: String?,
+        transportType: UInt32
+    ) -> Bool {
+        if transportType == kAudioDeviceTransportTypeBuiltIn {
+            return true
+        }
+        if transportType != 0 && transportType != kAudioDeviceTransportTypeUnknown {
+            return false
+        }
+
+        let lowerID = uniqueID.lowercased()
+        let lowerName = name.lowercased()
+        let macAddressPattern = "^[0-9a-f]{2}(-[0-9a-f]{2}){5}"
+        let isBluetooth = lowerID.contains("bluetooth") || lowerName.contains("bluetooth") ||
+            lowerID.contains("airpods") || lowerName.contains("airpods") ||
+            lowerID.range(of: macAddressPattern, options: .regularExpression) != nil
+        let isContinuity = lowerName.contains("iphone") || lowerName.contains("continuity") || lowerName.contains("handoff") ||
+            lowerID.contains("iphone") || lowerID.contains("continuity") || lowerID.contains("handoff")
+        if isBluetooth || isContinuity || lowerID.contains("usb") {
+            return false
+        }
+
+        return lowerID.contains("builtin") || lowerID.contains("internal")
+    }
+
     private func isBuiltInDevice(_ device: AVCaptureDevice) -> Bool {
         #if os(macOS)
-        if #available(macOS 14.0, *) {
-            if device.deviceType == .microphone {
-                let uniqueID = device.uniqueID.lowercased()
-                if uniqueID.contains("builtin") || uniqueID.contains("internal") {
-                    return true
-                }
-            }
-        } else {
-            if device.deviceType == .builtInMicrophone {
-                return true
-            }
+        var transportType = UInt32(bitPattern: device.transportType)
+        if transportType == 0 || transportType == kAudioDeviceTransportTypeUnknown {
+            transportType = getCoreAudioTransportType(forUniqueID: device.uniqueID)
         }
-        
-        let manufacturer = device.manufacturer
-        let mfr = manufacturer.lowercased()
-        if mfr.contains("apple") {
-            let uniqueID = device.uniqueID.lowercased()
-            let name = device.localizedName.lowercased()
-            
-            let isContinuity = name.contains("iphone") || name.contains("continuity") || name.contains("handoff") ||
-                               uniqueID.contains("iphone") || uniqueID.contains("continuity") || uniqueID.contains("handoff")
-            
-            if uniqueID.contains("builtin") || 
-               uniqueID.contains("internal") ||
-               (!uniqueID.contains("usb") &&
-               !uniqueID.contains("bluetooth") &&
-               !uniqueID.contains("airpods") &&
-               !isContinuity) {
-                return true
-            }
-        }
-        
-        return false
+        return Self.classifyIsBuiltIn(
+            uniqueID: device.uniqueID,
+            name: device.localizedName,
+            manufacturer: device.manufacturer,
+            transportType: transportType
+        )
         #else
         return device.deviceType == .builtInMicrophone
         #endif
@@ -188,17 +198,17 @@ class MicrophoneService: ObservableObject {
     
     func isBluetoothMicrophone(_ device: AudioDevice) -> Bool {
         if let avDevice = AVCaptureDevice(uniqueID: device.id) {
-            let transportType = avDevice.transportType
-            if transportType == 1651275109 {
+            let transportType = UInt32(bitPattern: avDevice.transportType)
+            if Self.isBluetoothTransport(transportType) {
                 return true
             }
         }
         
         let name = device.name.lowercased()
         let id = device.id.lowercased()
-        let hasBluetoothInName = name.contains("bluetooth")
-        let hasBluetoothInID = id.contains("bluetooth")
-        let macAddressPattern = "^[0-9A-Fa-f]{2}-[0-9A-Fa-f]{2}-[0-9A-Fa-f]{2}-[0-9A-Fa-f]{2}-[0-9A-Fa-f]{2}-[0-9A-Fa-f]{2}"
+        let hasBluetoothInName = name.contains("bluetooth") || name.contains("airpods")
+        let hasBluetoothInID = id.contains("bluetooth") || id.contains("airpods")
+        let macAddressPattern = "^[0-9a-f]{2}(-[0-9a-f]{2}){5}"
         let hasMACAddress = id.range(of: macAddressPattern, options: .regularExpression) != nil
         
         if hasBluetoothInName || hasBluetoothInID {
@@ -206,15 +216,15 @@ class MicrophoneService: ObservableObject {
         }
         
         if hasMACAddress {
-            let transportType = getTransportType(for: device)
-            return transportType == 1651275109
+            let transportType = getCoreAudioTransportType(forUniqueID: device.id)
+            return transportType == 0 || Self.isBluetoothTransport(transportType)
         }
         
         return false
     }
     
-    private func getTransportType(for device: AudioDevice) -> Int32 {
-        guard let deviceID = getCoreAudioDeviceID(for: device) else { return 0 }
+    private func getCoreAudioTransportType(forUniqueID uniqueID: String) -> UInt32 {
+        guard let deviceID = getCoreAudioDeviceID(forUniqueID: uniqueID) else { return 0 }
         
         var propertyAddress = AudioObjectPropertyAddress(
             mSelector: kAudioDevicePropertyTransportType,
@@ -234,7 +244,7 @@ class MicrophoneService: ObservableObject {
             &transportType
         )
         
-        return status == noErr ? Int32(transportType) : 0
+        return status == noErr ? transportType : 0
     }
     
     func isActiveMicrophoneContinuity() -> Bool {
@@ -280,7 +290,11 @@ class MicrophoneService: ObservableObject {
     
     #if os(macOS)
     func getCoreAudioDeviceID(for device: AudioDevice) -> AudioDeviceID? {
-        var deviceID = device.id as CFString
+        getCoreAudioDeviceID(forUniqueID: device.id)
+    }
+
+    func getCoreAudioDeviceID(forUniqueID uniqueID: String) -> AudioDeviceID? {
+        var deviceID = uniqueID as CFString
         var audioDeviceID = AudioDeviceID()
         var propertySize = UInt32(MemoryLayout<AudioDeviceID>.size)
         

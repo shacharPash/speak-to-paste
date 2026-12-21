@@ -108,13 +108,13 @@ class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject {
         NSImage(systemSymbolName: name, accessibilityDescription: nil)
     }
     private var microphoneService = MicrophoneService.shared
-    private var microphoneObserver: AnyCancellable?
+    private var microphoneObservers = Set<AnyCancellable>()
     
     func applicationDidFinishLaunching(_ notification: Notification) {
-        
+        NSApplication.shared.setActivationPolicy(.accessory)
         setupStatusBarItem()
         
-        if let window = NSApplication.shared.windows.first {
+        if let window = NSApplication.shared.windows.first(where: { $0.canBecomeMain && !($0 is NSPanel) }) ?? NSApplication.shared.windows.first {
             self.mainWindow = window
             window.delegate = self
             
@@ -122,9 +122,21 @@ class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject {
             window.maxSize = NSSize(width: 450, height: 900)
         }
         
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(languagePreferenceChanged),
+            name: .appPreferencesLanguageChanged,
+            object: nil
+        )
+        
         OpenSuperWhisperApp.startTranscriptionQueue()
         observeMicrophoneChanges()
         Updater.shared.start()
+    }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        showMainWindow()
+        return true
     }
 
     func application(_ sender: NSApplication, openFile filename: String) -> Bool {
@@ -171,10 +183,18 @@ class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject {
     }
     
     private func observeMicrophoneChanges() {
-        microphoneObserver = microphoneService.$availableMicrophones
+        microphoneService.$availableMicrophones
+            .receive(on: RunLoop.main)
             .sink { [weak self] _ in
                 self?.updateStatusBarMenu()
             }
+            .store(in: &microphoneObservers)
+        microphoneService.$currentMicrophone
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in
+                self?.updateStatusBarMenu()
+            }
+            .store(in: &microphoneObservers)
     }
     
     private func setupStatusBarItem() {
@@ -188,9 +208,6 @@ class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject {
             } else {
                 button.image = NSImage(systemSymbolName: "waveform", accessibilityDescription: "Speak to Paste")
             }
-            
-            button.action = #selector(statusBarButtonClicked(_:))
-            button.target = self
         }
         
         updateStatusBarMenu()
@@ -254,14 +271,6 @@ class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject {
         }
         otherLanguagesItem.submenu = languageSubmenu
         menu.addItem(otherLanguagesItem)
-        
-        // Listen for language preference changes
-        NotificationCenter.default.addObserver(
-            self,
-            selector: #selector(languagePreferenceChanged),
-            name: .appPreferencesLanguageChanged,
-            object: nil
-        )
         
         menu.addItem(NSMenuItem.separator())
         
@@ -340,10 +349,6 @@ class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject {
         updateStatusBarMenu()
     }
     
-    @objc private func statusBarButtonClicked(_ sender: Any) {
-        statusItem?.button?.performClick(nil)
-    }
-    
     @objc private func openApp() {
         showMainWindow()
     }
@@ -416,12 +421,8 @@ class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject {
     }
     
     func showMainWindow() {
-        NSApplication.shared.setActivationPolicy(.regular)
-        
         if let window = mainWindow {
-            if !window.isVisible {
-                window.makeKeyAndOrderFront(nil)
-            }
+            window.makeKeyAndOrderFront(nil)
             window.orderFrontRegardless()
             NSApplication.shared.activate(ignoringOtherApps: true)
         } else {

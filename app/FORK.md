@@ -35,8 +35,14 @@ check before each dictation when the language setting is **auto**:
   no text field was focused. The line under it shows which model and language produced it.
 - Each recording in the history shows the model and language that transcribed it. Click that line
   to transcribe the recording again in Hebrew or English; only the history text changes.
-- The app has its own name and its own parrot icon, in the Dock and in the menu bar.
+- The app has its own name and its own parrot icon, in the app bundle and in the menu bar. It runs as
+  a menu bar agent (`LSUIElement`), so the menu bar menu opens over full-screen Spaces even when the
+  main window is open.
 - Every row of the menu bar menu has an icon; the row with the app's name shows the app's icon.
+- Built-in vs. external microphone detection checks the CoreAudio transport type so Apple Bluetooth
+  headsets (such as AirPods) are not treated as built-in defaults. Bluetooth recording checks live
+  audio metering, retries when a Bluetooth HFP stream starts silent, and discards all-zero recordings
+  rather than sending silence to Whisper. Microphone selection is also available in Settings.
 - In-app updates (`OpenSuperWhisper/Updates/`). When it opens and once a day, the app reads `APP_VERSION`
   in the repository's `install.sh` on GitHub; that is its only network request, and **Check for Updates**
   in the menu bar menu turns it off. A newer version shows **Update to Speak to Paste …** at the top of the

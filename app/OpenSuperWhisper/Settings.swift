@@ -542,6 +542,7 @@ struct Settings {
 
 struct SettingsView: View {
     @StateObject private var viewModel = SettingsViewModel()
+    @ObservedObject private var microphoneService = MicrophoneService.shared
     @Environment(\.dismiss) var dismiss
     @State private var isRecordingNewShortcut = false
     @State private var selectedTab = 0
@@ -595,22 +596,36 @@ struct SettingsView: View {
                 
                 Spacer()
                 
-                Link(destination: URL(string: "https://github.com/Starmel/OpenSuperWhisper")!) {
-                    HStack(spacing: 4) {
-                        Image(systemName: "star")
-                            .font(.system(size: 10))
-                        Text("GitHub")
-                            .font(.system(size: 11))
+                HStack(spacing: 12) {
+                    Link(destination: URL(string: "https://github.com/shacharPash/speak-to-paste")!) {
+                        HStack(spacing: 4) {
+                            Image(systemName: "star")
+                                .font(.system(size: 10))
+                            Text("GitHub")
+                                .font(.system(size: 11))
+                        }
+                        .foregroundColor(.secondary)
                     }
-                    .foregroundColor(.secondary)
+                    .buttonStyle(.plain)
+
+                    Text("·")
+                        .font(.system(size: 11))
+                        .foregroundColor(.secondary.opacity(0.6))
+
+                    Link(destination: URL(string: "https://github.com/Starmel/OpenSuperWhisper")!) {
+                        Text("Based on OpenSuperWhisper")
+                            .font(.system(size: 11))
+                            .foregroundColor(.secondary)
+                    }
+                    .buttonStyle(.plain)
                 }
-                .buttonStyle(.plain)
             }
             .padding()
             .background(Color(.windowBackgroundColor))
         }
         .onAppear {
             previousModelURL = viewModel.selectedModelURL
+            microphoneService.refreshAvailableMicrophones()
             if viewModel.selectedEngine == "fluidaudio" {
                 viewModel.initializeFluidAudioModels()
             }
@@ -1196,6 +1211,68 @@ struct SettingsView: View {
                                 .toggleStyle(SwitchToggleStyle(tint: Color.accentColor))
                                 .labelsHidden()
                                 .help("Play a notification sound when recording begins")
+                        }
+                    }
+                }
+                .padding()
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Color(.controlBackgroundColor).opacity(0.3))
+                .cornerRadius(12)
+
+                // Microphone Selection
+                VStack(alignment: .leading, spacing: 16) {
+                    Text("Microphone")
+                        .font(.headline)
+                        .foregroundColor(.primary)
+
+                    VStack(alignment: .leading, spacing: 8) {
+                        if microphoneService.availableMicrophones.isEmpty {
+                            Text("No microphones available")
+                                .font(.subheadline)
+                                .foregroundColor(.secondary)
+                        } else {
+                            let builtInMics = microphoneService.availableMicrophones.filter { $0.isBuiltIn }
+                            let externalMics = microphoneService.availableMicrophones.filter { !$0.isBuiltIn }
+
+                            HStack {
+                                Text("Input Device")
+                                    .font(.subheadline)
+                                Spacer()
+                                Picker("", selection: Binding<String>(
+                                    get: { microphoneService.currentMicrophone?.id ?? "" },
+                                    set: { newID in
+                                        if let device = microphoneService.availableMicrophones.first(where: { $0.id == newID }) {
+                                            microphoneService.selectMicrophone(device)
+                                        }
+                                    }
+                                )) {
+                                    ForEach(builtInMics) { mic in
+                                        Text(mic.displayName).tag(mic.id)
+                                    }
+                                    if !builtInMics.isEmpty && !externalMics.isEmpty {
+                                        Divider()
+                                    }
+                                    ForEach(externalMics) { mic in
+                                        Text(mic.displayName).tag(mic.id)
+                                    }
+                                }
+                                .pickerStyle(.menu)
+                                .frame(width: 220)
+                            }
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 10)
+                            .background(Color(.textBackgroundColor).opacity(0.5))
+                            .cornerRadius(8)
+
+                            if microphoneService.isActiveMicrophoneBluetooth() {
+                                Text("Bluetooth microphones (such as AirPods) may take a moment to switch to voice mode and can be interrupted by automatic device switching.")
+                                    .font(.caption)
+                                    .foregroundColor(.secondary)
+                            } else {
+                                Text("Built-in microphones record immediately and are the most reliable choice.")
+                                    .font(.caption)
+                                    .foregroundColor(.secondary)
+                            }
                         }
                     }
                 }

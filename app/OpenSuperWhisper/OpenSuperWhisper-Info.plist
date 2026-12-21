@@ -21,6 +21,8 @@
 	</array>
 	<key>LSMinimumSystemVersion</key>
 	<string>14.0</string>
+	<key>LSUIElement</key>
+	<true/>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Speak to Paste needs microphone access to record audio for transcription.</string>
 	<key>NSAccessibilityUsageDescription</key>

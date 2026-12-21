@@ -65,4 +65,5 @@ xcodebuild test-without-building "${COMMON[@]}" \
   -only-testing:OpenSuperWhisperTests/TranscriptionRouteTests \
   -only-testing:OpenSuperWhisperTests/RecordingRouteStoreTests \
   -only-testing:OpenSuperWhisperTests/UpdatePolicyTests \
-  -only-testing:OpenSuperWhisperTests/ClipboardBehaviorTests
+  -only-testing:OpenSuperWhisperTests/ClipboardBehaviorTests \
+  -only-testing:OpenSuperWhisperTests/AudioAndMicrophoneTests
